@@ -1,0 +1,9 @@
+docs/data/
+*.tsv
+*.csv
+*.gz
+*.zip
+*.zst
+*.npy
+__pycache__/
+*.log

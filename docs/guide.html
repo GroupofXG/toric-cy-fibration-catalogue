@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Field guide · CY Fibrations</title><link rel="stylesheet" href="style.css"><link rel="icon" href="mark.svg"></head>
+<body><header><div class="wrap mast"><a class="mark" href="./"><img src="mark.svg" alt="" width="34" height="34">CY Fibrations</a>
+<nav><a href="./">Catalogue</a><a href="#phase">Common phases</a><a href="#physics">Physics</a><a href="#python">Python</a></nav></div></header>
+<main class="wrap guide"><h1>Field guide</h1>
+<p class="intro">Start with a projection, compare two maps on one resolution, or count the maps of each fiber type.</p>
+<p id="demo" class="banner">The preview contains invented examples for testing the interface. Do not use these records, counts or exports in scientific work.</p>
+<h2 id="ids">From a polytope to a projection</h2>
+<p>One row describes a toric projection admitting a compatible fine, regular, star triangulation (FRST). The same projection may occur in several triangulations. It contributes one row to the projection search and one count to the fiber census.</p>
+<p>In a release, <code>P{h11}_K{slot}_q{q}</code> identifies a projection. The slot is the one-based ordinal within the catalogue’s <i>h</i><sup>1,1</sup> block. The zero-based <code>q</code> labels the original candidate on that polytope, so the values can have gaps. Omit the final suffix to see all realizable projections of the polytope. These IDs are specific to this catalogue.</p>
+<p id="try">In the preview, open <a href="./?id=EX01_q2">EX01_q2</a>. The upper table lists every projection of EX01. Select another row to change the K3 directions displayed below it.</p>
+<h2 id="phase">Which maps coexist?</h2>
+<p>Each FRST determines a set of all projections compatible with it, called its exact signature. The record lists each distinct signature of size at least two once. Bit <i>q</i> in a hexadecimal mask selects projection <i>q</i>. For example, <code>0x5</code> selects 0 and 2, while <code>0x7</code> selects 0, 1 and 2.</p>
+<p>The pair search counts each unordered pair once. A pair qualifies if a single signature contains both projections. The main filters apply to one member and the companion filters to the other. Either orientation can match. To restrict the sample to two flat projections, set both flatness fields to <em>Flat</em>.</p>
+<p>To require three or more maps simultaneously, inspect a single mask for all their bits. Three pairwise matches can come from three different triangulations.</p>
+<h3>Shared K3 directions</h3>
+<p>For each pair of opposite primitive base rays ±(<i>x</i>, <i>y</i>), the two rows <i>u</i>, <i>v</i> of the projection give a primitive covector <i>w</i> = <i>y u</i> − <i>x v</i>. Its first nonzero entry is chosen positive. Compare these vectors within a single polytope. Two coexisting projections share a K3 fibration in this construction when their lists intersect.</p>
+<p>The record shows shared directions for each companion and separately for all maps in a signature. A pair can share a direction even if the whole signature has no common direction.</p>
+<h2 id="physics">Geometry and physics</h2>
+<div class="scroll"><table><thead><tr><th>Export field</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>h, j</td><td>Hodge numbers <i>h</i><sup>1,1</sup> and <i>h</i><sup>2,1</sup></td></tr>
+<tr><td>slot, q, f</td><td>Polytope ordinal, projection index and fiber polygon F₁–F₁₆</td></tr>
+<tr><td>sec, flat</td><td>Rational section and generic hypersurface flatness (1 yes, 0 no)</td></tr>
+<tr><td>rays</td><td>Number of primitive rays in the prescribed base fan</td></tr>
+<tr><td>winds, masks</td><td>Lists of covectors and of hexadecimal signatures containing q</td></tr>
+<tr><td>rank, torsion</td><td>Free rank and finite invariant factors of the Jacobian Mordell–Weil group</td></tr>
+<tr><td>degree</td><td>Minimal multisection degree, equal to one for a section</td></tr>
+<tr><td>algebra</td><td>Codimension-one nonabelian Lie algebra in Dynkin notation</td></tr>
+<tr><td>t, v, hy</td><td>Six-dimensional tensor, vector and hypermultiplet counts</td></tr>
+</tbody></table></div>
+<p>A dot denotes an empty direction or signature list, or a field with no supplied value. In the torsion and algebra columns, <code>0</code> means trivial. In a gauge search <code>A1</code> matches any multiplicity of that simple factor. For instance, <code>A1^2+D4</code> contains two copies of A₁ and one D₄.</p>
+<p>For the flat models the six-dimensional counts use the standard gravitational anomaly relation <i>H</i> − <i>V</i> + 29<i>T</i> = 273. The dimensions of the nonabelian factors and the Mordell–Weil rank contribute to <i>V</i>. The catalogue leaves the gauge and multiplet fields blank for non-flat projections.</p>
+<h2 id="python">Reproducible searches</h2>
+<p>Copy a search link to retain filters, view and page. CSV downloads contain the displayed page. A record export includes every realizable projection on that polytope. The synthetic preview labels its files separately.</p>
+<p>The <a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue/blob/main/tools/catalogue.py">Python reader</a> runs on Python 3.10 or newer with the standard library. With a local release manifest and its compressed shards, run</p>
+<pre>python tools/catalogue.py path/to/manifest.json --h11 12 --fiber 8 --flat 1
+python tools/catalogue.py path/to/manifest.json --h11 12 --pairs --shared</pre>
+<p>The reader verifies each selected shard against the manifest. In the browser, choose a Hodge number to limit the download. A full count or fiber census processes every selected shard.</p>
+<p><a href="./">← Return to the catalogue</a></p></main>
+<script src="config.js"></script><script>if(self.CATALOGUE_MANIFEST){document.getElementById('demo').hidden=true;document.getElementById('try').hidden=true}</script></body></html>
