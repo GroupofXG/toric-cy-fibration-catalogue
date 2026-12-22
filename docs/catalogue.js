@@ -21,6 +21,9 @@ function updateMode(m){
 }
 function estimate(){
  if(!manifestInfo || demo)return;
+ if(mode==='census'&&Object.keys(criteria()).every(k=>['h','f','flat','sec'].includes(k))){
+  $('estimate').textContent='Uses the summary index';return;
+ }
  const h=form.elements.h.value;
  const b=manifestInfo.shards.filter(x=>!h||x.h===+h).reduce((n,x)=>n+x.bytes,0);
  $('estimate').textContent='Full scan up to '+(b/1e6).toFixed(1)+' MB';
@@ -51,7 +54,7 @@ function launch(){
     restore();
    }else if(job)worker.postMessage(job);
   }else if(data.kind==='progress'){
-   if(!demo)$('progress').innerHTML='Searching shard '+num(data.i)+' of '+num(data.n)+' · '+num(data.hits)+' matches so far &nbsp; <button class="plain" id="cancel">Stop search</button>';
+   if(!demo&&($('progress').textContent===''||data.i===1||data.i===data.n||data.i%10===0))$('progress').innerHTML='Searching shard '+num(data.i)+' of '+num(data.n)+' · '+num(data.hits)+' matches so far &nbsp; <button class="plain" id="cancel">Stop search</button>';
   }else{
    job=null;
    if(data.kind==='results')renderResults(data);
@@ -98,7 +101,7 @@ function restore(){
  $('id').value=s||'';
  if(s){
   const id=parseId(s);
-  if(!id){notify(demo?'The preview accepts example IDs such as EX01.':'Use P{h11}_K{slot}_q{q}.');return}
+  if(!id){resetContent();$('record').hidden=true;$('search').hidden=false;notify(demo?'The preview accepts example IDs such as EX01.':'Use P{h11}_K{slot}_q{q}.');return}
   run({id,a:id.h?{h:id.h}:{}});return;
  }
  if(!form.checkValidity()){notify('Check the filter values, then run the search.');return}
@@ -160,6 +163,23 @@ function renderResults(data){
  $('prev').disabled=page===0;$('next').disabled=!more&&hits<=(page+1)*size;
  $('pagenum').textContent='Page '+num(page+1);$('count').hidden=!more;
 }
+function incidence(group,sets,active){
+ const included=group.filter(r=>r.masks!=='.');
+ const qLink=x=>link(x).replace('>'+rowID(x)+'</a>','>q'+x.q+'</a>');
+ const header=['Exact mask',...included.map(x=>qLink(x)+'<br>'+F(x)),'K3 directions shared by all'];
+ const body=sets.map(({m,qs})=>{
+  const members=included.filter(x=>qs.includes(x.q));
+  const common=list(members[0].winds).filter(w=>members.every(x=>list(x.winds).includes(w)));
+  const marks=included.map(x=>{
+   if(!qs.includes(x.q))return '<span aria-label="Absent">–</span>';
+   const label=rowID(x)+(x.flat?' · flat':' · non-flat');
+   return '<a href="?id='+rowID(x)+'" data-id="'+rowID(x)+'" title="'+label+'" aria-label="'+label+'" class="'+(x.flat?'flat':'nonflat')+'">'+(x.flat?'●':'◆')+'</a>';
+  });
+  return ['<code>0x'+text(m)+'</code>',...marks,common.map(wind).join(' · ')||'None'];
+ });
+ const selected=sets.filter(({qs})=>qs.includes(active.q)).length;
+ return '<p class="hint"><span class="flat">● Flat</span> &nbsp; <span class="nonflat">◆ Non-flat</span> &nbsp; – Absent &nbsp; · &nbsp; '+selected+' of '+sets.length+' signatures contain q'+active.q+'.</p><div class="matrix">'+table(header,body)+'</div>';
+}
 function renderRecord({group,id}){
  record=group;
  const r=group.find(a=>a.q===id.q)||group[0];
@@ -172,12 +192,8 @@ function renderRecord({group,id}){
  const dirs=list(r.winds);
  html+=dirs.length?table(['Primitive covector','Coexisting projections sharing this direction'],dirs.map(w=>[wind(w),group.filter(b=>b!==r&&list(b.winds).includes(w)&&list(r.masks).some(m=>list(b.masks).includes(m))).map(link).join(' &nbsp; ')||'None'])):'<p>This projection has no ruling from opposite base rays.</p>';
  html+='<h3>Exact signatures on '+polyID(r)+'</h3>';
- html+=sets.length?table(['Mask','Compatible projections','K3 directions common to the entire set'],sets.map(({m,qs})=>{
-  const a=group.filter(x=>qs.includes(x.q));
-  const w=list(a[0].winds).filter(v=>a.every(x=>list(x.winds).includes(v)));
-  return ['<code>0x'+text(m)+'</code>',a.map(link).join(' &nbsp; '),w.map(wind).join(' · ')||'None'];
- })):'<p>No common phase with two or more projections.</p>';
- html+='<p class="hint">Each row describes a distinct set of compatible projections. Only sets of size two or larger are listed. <a href="guide.html#phase">How to read masks and directions</a></p>';
+ html+=sets.length?incidence(group,sets,r):'<p>No common phase with two or more projections.</p>';
+ html+='<p class="hint">Each row describes a distinct set of compatible projections. Only sets of size two or larger are listed. Select a symbol to inspect its projection. <a href="guide.html#phase">How to read masks and directions</a></p>';
  $('detail').innerHTML=html;
  $('record').scrollIntoView({block:'start'});
 }
