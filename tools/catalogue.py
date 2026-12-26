@@ -1,69 +1,176 @@
-"""Read a verified local catalogue. Python 3.10 or later, no dependencies."""
+"""Query a release manifest on disk or by URL. Standard library, Python 3.10+."""
 import argparse
 import csv
 import gzip
 import hashlib
+import io
 import itertools
 import json
 from pathlib import Path
+import re
 import sys
+from urllib.parse import urljoin, urlparse
+from urllib.request import urlopen
 
-FIELDS = 'h slot j q f sec flat rays winds masks rank torsion degree algebra t v hy'.split()
+FIELDS = ('h11 slot h21 q F flat n_rays smooth_base MW_rank torsion gauge_algebra '
+          'k3_directions signatures_with_q empty_signature projection_matrix base_rays').split()
+ARRAYS = {'torsion', 'k3_directions', 'signatures_with_q', 'projection_matrix', 'base_rays'}
 
-def groups(path, h=None):
-    path = Path(path).resolve()
-    manifest = json.loads(path.read_text(encoding='utf8'))
-    if manifest['schema'] != 1:
+
+def decode(row):
+    item = {}
+    for key, val in zip(FIELDS, row, strict=True):
+        if key in ARRAYS:
+            item[key] = json.loads(val)
+        elif key == 'gauge_algebra':
+            item[key] = None if val == '.' else val
+        else:
+            item[key] = int(val)
+    return item
+
+
+def read(source, relative=''):
+    if relative and not re.fullmatch(r'parts/h[0-9]+-[0-9]+\.tsv\.gz', relative):
+        raise ValueError('Unexpected shard path')
+    if urlparse(str(source)).scheme in ('http', 'https'):
+        with urlopen(urljoin(str(source), relative), timeout=90) as reply:
+            return reply.read()
+    path = Path(source).resolve()
+    return (path.parent / relative if relative else path).read_bytes()
+
+
+def groups(source, h=None, slot=None, *, fiber=None, rank=None):
+    """Yield all the rows of each selected polytope together, including companions."""
+    manifest = json.loads(read(source))
+    if manifest['schema'] != 2:
         raise ValueError('Unsupported catalogue schema')
     for part in manifest['shards']:
         if h is not None and part['h'] != h:
             continue
-        p = (path.parent / part['path']).resolve()
-        if not p.is_relative_to(path.parent):
-            raise ValueError('Expected a local, relative shard path')
-        b = p.read_bytes()
-        if len(b)!=part['bytes'] or hashlib.sha256(b).hexdigest()!=part['sha256']:
-            raise ValueError(f'Checksum or size mismatch in {p.name}')
-        lines = gzip.decompress(b).decode('ascii').splitlines()
-        if len(lines)!=part['rows']:
-            raise ValueError('Incomplete shard')
-        rows = (dict(zip(FIELDS, line.split('\t'), strict=True)) for line in lines)
-        for _, block in itertools.groupby(rows, lambda x:x['slot']):
-            yield list(block)
+        if slot is not None and not (part['first'] <= slot <= part['last']):
+            continue
+        if 'ix' in part:
+            fs, ranks = part['ix'][:2]
+            if fiber is not None and not (fs & (1 << (fiber - 1))):
+                continue
+            if rank is not None and not (ranks & (1 << rank)):
+                continue
+        data = read(source, part['path'])
+        if len(data) != part['bytes'] or hashlib.sha256(data).hexdigest() != part['sha256']:
+            raise ValueError('Checksum mismatch in ' + part['path'])
+        plain = gzip.decompress(data)
+        reader = csv.reader(io.StringIO(plain.decode('ascii')), delimiter='\t')
+        if next(reader) != FIELDS or plain.count(b'\n') != part['rows'] + 1:
+            raise ValueError('Unexpected schema or row count')
+        for k, rows in itertools.groupby(reader, key=lambda row: int(row[1])):
+            if slot is None or k == slot:
+                yield [decode(row) for row in rows]
 
-def values(s):
-    return set() if s=='.' else set(s.split(','))
+
+def polytope(r):
+    return f"P{r['h11']}_K{r['slot']}"
+
+
+def projection(r):
+    return f"{polytope(r)}_q{r['q']}"
+
+
+def signatures(group):
+    """Return each exact set of q labels once, including the empty set when present."""
+    sets = {tuple(qs) for r in group for qs in r['signatures_with_q']}
+    if group[0]['empty_signature']:
+        sets.add(())
+    return sorted(sets, key=lambda qs: (len(qs), qs))
+
+
+def shared(members):
+    if len(members) < 2:
+        return []
+    return sorted(set.intersection(*(set(map(tuple, r['k3_directions'])) for r in members)))
+
 
 def pairs(group):
-    for a,b in itertools.combinations(group, 2):
-        masks=values(a['masks']) & values(b['masks'])
-        if masks:
-            yield a,b,sorted(masks),sorted(values(a['winds']) & values(b['winds']))
+    """Yield two projections, all signatures containing both, and common K3 covectors."""
+    for x, y in itertools.combinations(group, 2):
+        found = [q for q in x['signatures_with_q'] if y['q'] in q]
+        if found:
+            yield x, y, found, shared([x, y])
+
+
+def record(source, key):
+    m = re.fullmatch(r'P([1-9]\d*)_K([1-9]\d*)(?:_q(\d+))?', key, re.I)
+    if not m:
+        raise ValueError('Expected P{h11}_K{slot} with optional _q{q}')
+    for rows in groups(source, int(m[1]), int(m[2])):
+        if m[3] is None:
+            return dict(id=polytope(rows[0]), exact_signatures=signatures(rows), projections=rows)
+        for r in rows:
+            if r['q'] == int(m[3]):
+                return dict(id=projection(r), **r)
+    raise KeyError(key)
+
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('manifest')
-    for name in ['h11','slot','fiber','rank','flat','section']:
-        p.add_argument('--'+name,type=int)
-    p.add_argument('--pairs',action='store_true')
-    p.add_argument('--shared',action='store_true',help='Pairs sharing a K3 direction')
-    args=p.parse_args()
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('manifest', help='URL or path to manifest.json')
+    ap.add_argument('--id', help='A polytope or projection identifier')
+    ap.add_argument('--h11', type=int)
+    ap.add_argument('--h21', type=int)
+    ap.add_argument('--fiber', type=int, choices=range(1, 17), metavar='1..16')
+    ap.add_argument('--flat', type=int, choices=[0, 1])
+    ap.add_argument('--smooth-base', type=int, choices=[0, 1])
+    ap.add_argument('--rank', type=int, choices=range(7))
+    ap.add_argument('--torsion', choices=['0','2','3','2,2'])
+    ap.add_argument('--factor', help='A Lie algebra factor, e.g. A1 or D4')
+    ap.add_argument('--pairs', action='store_true', help='Match either member of an unordered pair')
+    ap.add_argument('--shared-k3', action='store_true', help='Require a common K3 direction in pair mode')
+    ap.add_argument('--signatures', action='store_true', help='Exact sets on every selected polytope')
+    ap.add_argument('--size', type=int, help='Exact cardinality in signature mode')
+    ap.add_argument('--limit', type=int, default=20, help='Maximum results. Use 0 for all.')
+    a = ap.parse_args()
+    filters = dict(F=a.fiber, flat=a.flat, smooth_base=a.smooth_base, MW_rank=a.rank)
+    projection_filters = any(v is not None for v in filters.values()) or a.torsion or a.factor
+    if a.id:
+        if a.pairs or a.signatures or projection_filters or a.shared_k3 or any(v is not None for v in (a.h11,a.h21,a.size)):
+            ap.error('--id selects one record. Use it without other filters.')
+        try:
+            print(json.dumps(record(a.manifest, a.id)))
+        except (ValueError, KeyError) as exc:
+            ap.error('Record lookup failed: ' + str(exc))
+        return
+    if a.shared_k3 and not a.pairs:
+        ap.error('--shared-k3 requires --pairs')
+    if a.limit < 0 or (a.size is not None and (not a.signatures or a.size < 0)):
+        ap.error('Check --limit and --size. The latter requires --signatures.')
+    if a.signatures and (a.pairs or projection_filters):
+        ap.error('Signature mode accepts Hodge numbers and size.')
     def match(r):
-        return all(v is None or str(v)==r[k] for k,v in
-                   [('f',args.fiber),('flat',args.flat),('rank',args.rank),('sec',args.section)])
-    out=csv.writer(sys.stdout,lineterminator='\n')
-    pair=args.pairs or args.shared
-    out.writerow(['h','slot','q1','q2','masks','shared_winds'] if pair else FIELDS)
-    for group in groups(args.manifest,args.h11):
-        if args.slot is not None and int(group[0]['slot'])!=args.slot:
-            continue
-        if pair:
-            for a,b,m,w in pairs(group):
-                if not match(a):a,b=b,a
-                if match(a) and (w or not args.shared):
-                    out.writerow([a['h'],a['slot'],a['q'],b['q'],','.join(m),','.join(w)])
-        else:
-            out.writerows(r.values() for r in group if match(r))
+        if any(val is not None and r[k] != val for k,val in filters.items()):
+            return False
+        if a.torsion and (','.join(map(str, r['torsion'])) or '0') != a.torsion:
+            return False
+        return not a.factor or any(t.split('^')[0] == a.factor.upper()
+                                   for t in (r['gauge_algebra'] or '').split('+'))
+    def results():
+        for group in groups(a.manifest, a.h11, fiber=a.fiber, rank=a.rank):
+            if a.h21 is not None and group[0]['h21'] != a.h21:
+                continue
+            if a.pairs:
+                for r, b, sets, winds in pairs(group):
+                    if (match(r) or match(b)) and (not a.shared_k3 or winds):
+                        yield dict(ids=[projection(r),projection(b)], common_signatures=sets, shared_k3=winds)
+            elif a.signatures:
+                for qs in signatures(group):
+                    if a.size is None or a.size == len(qs):
+                        members = [r for r in group if r['q'] in qs]
+                        yield dict(polytope=polytope(group[0]), signature=qs, shared_k3=shared(members))
+            else:
+                for r in group:
+                    if match(r):
+                        yield dict(id=projection(r), **r)
+    for r in itertools.islice(results(), a.limit or None):
+        print(json.dumps(r, separators=(',',':')))
 
-if __name__=='__main__':
+
+if __name__ == '__main__':
     main()

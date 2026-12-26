@@ -96,3 +96,58 @@ sup,sub{line-height:0}
 .matrix td a:hover,.matrix td a:focus-visible{background:var(--wash);outline:1px solid}
 .matrix td{padding:.3rem .55rem}
 .matrix th:first-child{z-index:2}
+
+#set-fields{gap:.7rem 1.8rem}
+#set-fields label{display:flex;gap:.45rem;align-items:center}
+input[type=checkbox]{accent-color:var(--teal);min-height:0;width:1.07rem;height:1.07rem;margin:0}
+.sel{margin:1.5rem 0 .5rem;border-top:1px solid var(--rule);padding-top:1.1rem}
+.sel h3{font-size:1.65rem;margin:.3rem 0}
+.geom{display:grid;grid-template-columns:.95fr 1fr 1fr;gap:1.75rem;margin:0 0 1.7rem;align-items:start}
+.geom>*{min-width:0}
+.geom svg{width:100%;display:block;max-width:20rem;margin:auto}
+.geom h3{margin:.8rem 0;font-size:1.27rem}
+.geom .hint{margin-top:.8rem}
+.geom .scroll{max-height:16rem;margin-bottom:.6rem}
+.geom thead th{position:sticky;top:0;z-index:1;background:var(--pale)}
+.tip{fill:var(--teal);stroke:white;stroke-width:1;cursor:pointer}
+.tip.picked,.tip:hover{fill:#ad551d;stroke:#ad551d;stroke-width:3}
+.ray.picked{color:#994104;font-weight:600}
+#rayinfo{font-size:.85rem;text-align:center}
+.formula{display:flex;align-items:center;gap:.75rem;font:1.35rem var(--text);padding:1.1rem .3rem;margin-bottom:.8rem;overflow-x:auto;background:#f6f9fa;justify-content:safe center}
+.math{font-style:italic;white-space:nowrap}.array{border-left:1px solid;border-right:1px solid;border-radius:7px;display:grid;grid-template-columns:repeat(4,auto);padding:.2rem .72rem;column-gap:1rem;row-gap:.25rem;text-align:right}
+#incidence{margin-top:1rem}
+#availability details{padding:.5rem 0;border-top:1px solid var(--rule)}
+#availability summary{padding:.3rem 0;font-weight:600}
+#tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));font-size:.92rem;gap:.5rem;padding:.75rem 0}
+#parts{max-height:22rem;overflow:auto}
+#volume{min-height:2rem}
+#availability{margin-bottom:1.25rem}
+#q-form{gap:.7rem}
+#q-list{width:12rem}
+#exact{scroll-margin-top:1rem}
+#record .scroll td{vertical-align:middle}
+#record td{padding-block:.45rem}
+#table .scroll{max-height:46rem}
+#table thead th{position:sticky;top:0;background:var(--pale);z-index:2}
+#table thead th:first-child,.matrix thead th:first-child{z-index:3}
+@media(max-width:900px){
+ .geom{grid-template-columns:1fr 1fr;gap:.8rem 1.4rem}
+ .geom>div:first-child{grid-column:1/-1}
+ .formula{max-width:24rem}
+}
+@media(max-width:620px){
+ .modes{display:grid;grid-template-columns:1fr 1fr;gap:.1rem .5rem}
+ .modes button{padding-inline:.35rem}
+ .modes button[aria-pressed=true]{background:var(--wash)}
+ .geom{grid-template-columns:1fr}
+ .geom svg{max-width:17rem}
+ .geom h3{margin:.4rem 0}
+ #q-list{width:100%}
+ .matrix tr>:not(:first-child):not(:last-child){min-width:2.7rem}
+ td,th{padding-inline:.52rem}
+ .tools{gap:.4rem 1rem}
+ #table .scroll{max-height:none}
+ .fields label{min-width:0}
+ .matrix th:first-child,.matrix td:first-child{white-space:normal;min-width:7.5rem;max-width:8rem}
+}
+dl{margin:1.3rem 0}dt{font: .95rem/1.5 Consolas,monospace;color:var(--teal)}dd{margin:.28rem 0 1rem 0;max-width:72ch} .guide pre{white-space:pre}

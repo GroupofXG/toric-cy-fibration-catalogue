@@ -1,97 +1,119 @@
-"""Build immutable, searchable shards OUTSIDE the source checkout.
-
-Input files hNNN.tsv or hNNN.tsv.zst. Use Python 3.10+. Compressed input
-requires the optional zstandard package. This program performs no upload.
-"""
+"""Build a local schema-2 index from sorted, tab-separated projection rows."""
 import argparse
-from collections import Counter
+import collections
+import csv
 import gzip
 import hashlib
 import io
 import itertools
 import json
+import math
 from pathlib import Path
-import re
 
-HEADER = ('h11 slot h21 q F section flat n_rays k3_directions co_phase_masks '
-          'MW_rank torsion multisection_degree gauge_algebra T V H').replace(' ','\t')
+from catalogue import FIELDS, decode, signatures
 
-def rows(f):
-    with f.open('rb') as src:
-        if f.suffix=='.zst':
-            import zstandard
-            stream=io.BufferedReader(zstandard.ZstdDecompressor().stream_reader(src))
-        else:
-            stream=src
-        if next(stream).decode('ascii').rstrip('\r\n')!=HEADER:
-            raise ValueError(f'Invalid header in {f.name}')
-        for line in stream:
-            yield line.rstrip(b'\r\n').decode('ascii').split('\t')
+HEADER = '\t'.join(FIELDS)
 
-def export(f,out,limit):
-    h=int(f.name[1:4])
-    shards=[]
-    counts=Counter()
-    prev=0
-    payload=bytearray()
-    n=0
+
+def validate(rows):
+    if not rows or len({(r['h11'], r['slot'], r['h21'], r['empty_signature']) for r in rows}) != 1:
+        raise ValueError('Inconsistent polytope')
+    qs = [r['q'] for r in rows]
+    if sorted(set(qs)) != qs or qs[0] < 0:
+        raise ValueError('Labels must be distinct and sorted')
+    for r in rows:
+        if not 1 <= r['F'] <= 16 or any(r[k] not in [0,1] for k in ('flat','smooth_base','empty_signature')):
+            raise ValueError('Invalid flag or fiber polygon')
+        if bool(r['flat']) != (r['gauge_algebra'] is not None):
+            raise ValueError('Gauge algebra coverage disagrees with flatness')
+        if r['MW_rank'] not in range(7) or r['torsion'] not in [[],[2],[3],[2,2]]:
+            raise ValueError('Invalid MW entry')
+        u, v = r['projection_matrix']
+        if len(u)!=4 or len(v)!=4 or math.gcd(*(u[i]*v[j]-u[j]*v[i] for i,j in itertools.combinations(range(4),2)))!=1:
+            raise ValueError('Invalid projection matrix')
+        rays = r['base_rays']
+        if len(rays)!=r['n_rays'] or len(rays)<3 or any(math.gcd(x,y)!=1 for x,y in rays):
+            raise ValueError('Invalid primitive rays')
+        adjacent = list(zip(rays,rays[1:]+rays[:1]))
+        det = [x*b-y*a for (x,y),(a,b) in adjacent]
+        if min(det)<1 or sum(y<=0<b for (x,y),(a,b) in adjacent)!=1 or (max(det)==1)!=bool(r['smooth_base']):
+            raise ValueError('Invalid fan or base flag')
+        winds=set()
+        for x,y in rays:
+            if [-x,-y] in rays:
+                w=tuple(y*a-x*b for a,b in zip(u,v))
+                winds.add(max(w,tuple(-i for i in w)))
+        if sorted(winds)!=sorted(map(tuple,r['k3_directions'])):
+            raise ValueError('K3 covector mismatch')
+        sets = r['signatures_with_q']
+        if not sets or len({tuple(s) for s in sets}) != len(sets):
+            raise ValueError('Missing or duplicate signatures')
+        for s in sets:
+            if s != sorted(set(s)) or r['q'] not in s or not set(s)<=set(qs):
+                raise ValueError('Invalid label in signature')
+    for s in signatures(rows):
+        if any(list(s) not in r['signatures_with_q'] for r in rows if r['q'] in s):
+            raise ValueError('Incomplete signature incidence')
+
+
+def build(source, root, target=45000):
+    root=Path(root)
+    (root/'parts').mkdir(parents=True,exist_ok=True)
+    counts=collections.Counter()
+    totals=dict(polytopes=0,projections=0,flat=0,empty=0,singleton=0,multiple=0)
+    parts=[]
+    pending=[]
+    indices=collections.Counter()
     def save():
-        path=f'h{h:03d}-{len(shards):04d}.tsv.gz'
-        data=gzip.compress(bytes(payload),compresslevel=3,mtime=0)
-        (out/path).write_bytes(data)
-        shards.append(dict(h=h,first=first,last=prev,rows=n,path=path,
-                           bytes=len(data),sha256=hashlib.sha256(data).hexdigest()))
-    for s,items in itertools.groupby(rows(f),lambda r:int(r[1])):
-        if s<=prev:raise ValueError('Invalid slot order')
-        if n>=limit:
-            save()
-            payload.clear()
-            n=0
-        if not n:first=s
-        prev=s
-        group=list(items)
-        qs=[int(r[3]) for r in group]
-        if qs!=sorted(set(qs)) or qs[0]<0 or qs[-1]>65535:
-            raise ValueError('Bad projection indices')
-        members=sum(1<<q for q in qs)
-        signatures=Counter()
-        for r,q in zip(group,qs):
-            if len(r)!=17 or int(r[0])!=h or not 1<=int(r[4])<=16 or r[5] not in ('0','1') or r[6] not in ('0','1'):
-                raise ValueError(f'Invalid projection {h}, {s}, {q}')
-            if r[9]!='.':
-                masks=r[9].split(',')
-                if len(set(masks))!=len(masks):raise ValueError('Repeated mask')
-                for m in masks:
-                    mask=int(m,16)
-                    if mask.bit_count()<2 or mask&~members or not mask>>q&1:
-                        raise ValueError('Invalid signature')
-                    signatures[mask]+=1
-            payload.extend(('\t'.join(r)+'\n').encode('ascii'))
-            counts[int(r[4]),int(r[5]),int(r[6]),int(r[9]!='.'),int(r[8]!='.')]+=1
-            n+=1
-        if any(k.bit_count()!=v for k,v in signatures.items()):
-            raise ValueError('Asymmetric signature')
-    if n:save()
-    return shards,[[h,*k,v] for k,v in sorted(counts.items())]
+        if not pending:
+            return
+        h=pending[0]['h11']
+        name=f"parts/h{h:03}-{indices[h]:04}.tsv.gz"
+        indices[h]+=1
+        buf=io.StringIO()
+        out=csv.writer(buf,delimiter='\t',lineterminator='\n')
+        out.writerow(FIELDS)
+        for r in pending:
+            out.writerow([json.dumps(r[f],separators=(',',':')) if isinstance(r[f],list)
+                          else '.' if r[f] is None else r[f] for f in FIELDS])
+        data=gzip.compress(buf.getvalue().encode('ascii'),compresslevel=5,mtime=0)
+        (root/name).write_bytes(data)
+        parts.append(dict(path=name,h=h,first=pending[0]['slot'],last=pending[-1]['slot'],
+                          rows=len(pending),bytes=len(data),sha256=hashlib.sha256(data).hexdigest()))
+        pending.clear()
+    with Path(source).open(encoding='ascii') as src:
+        lines=csv.reader(src,delimiter='\t')
+        if next(lines)!=FIELDS:
+            raise ValueError('Expected schema 2 header')
+        prev=(0,0)
+        for key,items in itertools.groupby(map(decode,lines),key=lambda r:(r['h11'],r['slot'])):
+            if key<=prev:
+                raise ValueError('Sort rows by h11, slot and q')
+            if key[0]!=prev[0] or len(pending)>=target:
+                save()
+            prev=key
+            rows=list(items)
+            validate(rows)
+            pending.extend(rows)
+            totals['polytopes']+=1
+            for s in signatures(rows):
+                totals['empty' if not s else 'singleton' if len(s)==1 else 'multiple']+=1
+            for r in rows:
+                totals['projections']+=1
+                totals['flat']+=r['flat']
+                lens=list(map(len,r['signatures_with_q']))
+                counts[r['h11'],r['F'],r['flat'],r['smooth_base'],int(max(lens)>1),
+                       int(bool(r['k3_directions'])),int(1 in lens)]+=1
+    save()
+    obj=dict(schema=2,version='Local selection',tables=[],shards=parts,totals=totals,
+             counts=[[*k,n] for k,n in sorted(counts.items())])
+    (root/'manifest.json').write_text(json.dumps(obj),encoding='ascii')
+    return obj
 
-def main():
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('source',type=Path)
-    p.add_argument('destination',type=Path)
-    p.add_argument('--version',required=True)
-    p.add_argument('--chunk',type=int,default=120000)
-    args=p.parse_args()
-    if args.destination.resolve().is_relative_to(Path(__file__).resolve().parents[1]):
-        p.error('Keep unpublished data outside the source checkout')
-    files=sorted(f for f in args.source.iterdir() if re.fullmatch(r'h\d{3}\.tsv(\.zst)?',f.name))
-    if not files or len({f.name[:4] for f in files})!=len(files):p.error('Expected one input per Hodge number')
-    args.destination.mkdir(parents=True,exist_ok=False)
-    parts=[]; totals=[]
-    for f in files:
-        a,b=export(f,args.destination,args.chunk)
-        parts.extend(a)
-        totals.extend(b)
-    data=dict(schema=1,version=args.version,shards=parts,counts=totals)
-    (args.destination/'manifest.json').write_text(json.dumps(data,separators=(',',':'))+'\n',encoding='utf8')
 
-if __name__=='__main__':main()
+if __name__ == '__main__':
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('source',type=Path)
+    ap.add_argument('directory',type=Path)
+    a=ap.parse_args()
+    print(build(a.source,a.directory)['totals'])

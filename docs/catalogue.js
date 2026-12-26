@@ -1,60 +1,81 @@
 'use strict';
-const $=id=>document.getElementById(id),form=$('filters'), num=n=>n.toLocaleString('en-US');
-let mode='rows',worker,job,manifestInfo,current,record=[],exportRows=[],page=0;
+const $=id=>document.getElementById(id),form=$('filters'),num=n=>n.toLocaleString('en-US');
+let mode='rows',worker,job,info,current,record=[],exportRows=[],page=0,selected,allSets=[];
 const size=12;
 const text=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const scope={
- rows:'One row per realizable projection. A polytope may occur more than once.',
- pairs:'Each unordered pair occurs once, even if several FRSTs realize it. The main filters apply to the first projection.',
- census:'Counts by fiber polygon for the filtered projections. A projection contributes once, regardless of the number of phases.'
+ rows:'One row per realizable projection. Open an ID to inspect its matrix, fan and exact signatures.',
+ pairs:'Each unordered pair occurs once. The first set of filters applies to one member, the companion filters to the other.',
+ sets:'One row per distinct set of compatible projections on a polytope. Repeat a type to require two embeddings. Size 0 selects the empty set.',
+ census:'Each matching projection contributes once. Select a fiber polygon in the table to inspect its projections.'
 };
-const labels={rows:'Search projections',pairs:'Find pairs',census:'Count by fiber'};
+const labels={rows:'Search projections',pairs:'Find pairs',sets:'Find signatures',census:'Count by fiber'};
 for(const key of ['f','other'])for(let i=1;i<=16;i++)form.elements[key].add(new Option('F'+i,i));
-function notify(s=''){$('notice').hidden=!s;$('notice').textContent=s;}
+function notify(s=''){$('notice').hidden=!s;$('notice').textContent=s}
+const criteria=()=>Object.fromEntries([...new FormData(form)].filter(([k,v])=>v!==''));
 function updateMode(m){
  mode=Object.prototype.hasOwnProperty.call(labels,m)?m:'rows';
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
  $('scope').textContent=scope[mode];$('submit').textContent=labels[mode];
- $('pair-fields').hidden=mode!=='pairs';
- $('pair-fields').querySelectorAll('select').forEach(s=>s.disabled=mode!=='pairs');
+ for(const [selector,show] of [['#pair-fields',mode==='pairs'],['.set-field,#set-fields',mode==='sets'],['.map-field,#advanced',mode!=='sets']]){
+  document.querySelectorAll(selector).forEach(el=>{
+   el.hidden=!show;el.querySelectorAll('input,select').forEach(s=>s.disabled=!show);
+  });
+ }
  estimate();
 }
+const bytes=n=>n<1e6?Math.ceil(n/1e3)+' kB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
+const volume=(a,m)=>info.shards.filter(s=>relevant(s,a,m)).reduce((b,s)=>b+s.bytes,0);
 function estimate(){
- if(!manifestInfo || demo)return;
- if(mode==='census'&&Object.keys(criteria()).every(k=>['h','f','flat','sec'].includes(k))){
-  $('estimate').textContent='Uses the summary index';return;
- }
- const h=form.elements.h.value;
- const b=manifestInfo.shards.filter(x=>!h||x.h===+h).reduce((n,x)=>n+x.bytes,0);
- $('estimate').textContent='Full scan up to '+(b/1e6).toFixed(1)+' MB';
+ if(!info||demo)return;
+ const a=criteria();
+ $('estimate').textContent=mode==='census'&&fastCensus(a)?'Uses the summary index':'Full scan up to '+bytes(volume(a,mode));
 }
-const criteria=()=>Object.fromEntries([...new FormData(form)].filter(([k,v])=>v!==''));
 function parseId(s){
- const m=demo?/^EX0*([1-9]\d{0,5})(?:_q(\d+))?$/i.exec(s):/^P(\d{1,3})_K(\d{1,9})(?:_q(\d{1,5}))?$/i.exec(s);
- if(!m)return;
- return {h:demo?null:+m[1],slot:+m[demo?1:2],q:m[demo?2:3]===undefined?undefined:+m[demo?2:3]};
+ const m=demo?/^EX0*([1-9]\d{0,5})(?:_q(\d+))?$/i.exec(s):/^P([1-9]\d{0,2})_K([1-9]\d{0,8})(?:_q(\d{1,5}))?$/i.exec(s);
+ if(m)return {h:demo?null:+m[1],slot:+m[demo?1:2],q:m[demo?2:3]===undefined?undefined:+m[demo?2:3]};
 }
 function resetContent(){
  $('progress').textContent='';$('pageline').hidden=true;$('csv').disabled=true;
  $('table').replaceChildren();$('heading').textContent='Results';$('detail').replaceChildren();notify();
+}
+const relative=path=>new URL(path,new URL(self.CATALOGUE_MANIFEST,location.href)).href;
+function setup(data){
+ info=data;
+ const hs=[...new Set(data.shards.map(s=>s.h))].sort((a,b)=>a-b);
+ hs.forEach(h=>form.elements.h.add(new Option(h,h)));
+ if(demo){
+  $('banner').innerHTML='<strong>Interface preview</strong> All examples are synthetic. <a href="?id=EX01_q2">Inspect a sample fan →</a>';
+  $('id').placeholder='Try EX01 or EX01_q2';
+  $('availability').innerHTML='<p>These invented examples demonstrate the search. Research data have not been released.</p>';
+ }else{
+  const t=data.totals;
+  $('banner').innerHTML='<strong>'+text(data.version)+'</strong> '+num(t.projections)+' projections · '+num(t.flat)+' flat · '+num(t.projections-t.flat)+' non-flat'+(self.CATALOGUE_EXAMPLE?' <a href="?id='+encodeURIComponent(self.CATALOGUE_EXAMPLE)+'">Example →</a>':'');
+  $('id').placeholder=self.CATALOGUE_EXAMPLE||'P{h11}_K{slot} or P{h11}_K{slot}_q{q}';
+  const sum=data.shards.reduce((n,s)=>n+s.bytes,0);
+  $('availability').innerHTML='<p>'+num(t.polytopes)+' polytopes with a realizable projection. Each file keeps all projections of a polytope together. '+num(data.shards.length)+' compressed TSV files, '+bytes(sum)+' in total.</p>'+
+    '<p><a href="'+text(self.CATALOGUE_MANIFEST)+'" download>Manifest</a> &nbsp; · &nbsp; <a href="'+text(relative('SHA256SUMS'))+'" download>SHA-256 checksums</a> &nbsp; · &nbsp; <a href="guide.html#schema">Column definitions</a></p>'+
+    '<details><summary>Paper tables · CSV</summary><div id="tables">'+data.tables.map(t=>'<a download href="'+text(relative(t.path))+'">'+text(t.path.split('/').pop())+'</a>').join('')+'</div></details>'+
+    '<details><summary>Projection files by Hodge number · TSV.gz</summary><p><label for="volume">Select h<sup>1,1</sup> </label><select id="volume">'+hs.map(h=>'<option>'+h+'</option>').join('')+'</select></p><div id="parts"></div></details>';
+  $('volume').onchange=()=>{
+   const parts=info.shards.filter(s=>s.h===+$('volume').value);
+   $('parts').innerHTML=table(['File','Slots','Projections','Size'],parts.map(s=>['<a href="'+text(relative(s.path))+'" download>'+text(s.path.slice(6))+'</a>',num(s.first)+' – '+num(s.last),num(s.rows),bytes(s.bytes)]));
+  };
+  $('volume').onchange();
+ }
+ restore();
 }
 function launch(){
  if(worker)worker.terminate();
  worker=new Worker('worker.js');
  worker.onmessage=({data})=>{
   if(data.kind==='ready'){
-   if(!manifestInfo){
-    manifestInfo=data;
-    [...new Set(data.shards.map(s=>s.h))].sort((a,b)=>a-b).forEach(h=>form.elements.h.add(new Option(h,h)));
-    if(!demo){
-     $('banner').textContent='Catalogue version '+data.version;
-     $('id').placeholder='P{h11}_K{slot} or P{h11}_K{slot}_q{q}';
-     $('availability').innerHTML='<a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases">Download versioned data and checksums ↗</a>';
-    }
-    restore();
-   }else if(job)worker.postMessage(job);
+   if(!info)setup(data);else if(job)worker.postMessage(job);
+  }else if(data.kind==='paused'){
+   $('progress').innerHTML=num(data.hits)+' matches so far · '+bytes(data.used)+' read. <button id="resume" class="outline">Continue search</button> &nbsp; <button class="plain" id="cancel">Stop</button>';
+   $('resume').onclick=()=>worker.postMessage({resume:true});
   }else if(data.kind==='progress'){
-   if(!demo&&($('progress').textContent===''||data.i===1||data.i===data.n||data.i%10===0))$('progress').innerHTML='Searching shard '+num(data.i)+' of '+num(data.n)+' · '+num(data.hits)+' matches so far &nbsp; <button class="plain" id="cancel">Stop search</button>';
+   if(!demo&&($('progress').textContent===''||data.i===1||data.i===data.n||data.i%5===0))$('progress').innerHTML='File '+num(data.i)+' of '+num(data.n)+' · '+num(data.hits)+' matches so far &nbsp; <button class="plain" id="cancel">Stop search</button>';
   }else{
    job=null;
    if(data.kind==='results')renderResults(data);
@@ -63,7 +84,7 @@ function launch(){
    if(data.kind==='error')fail(data.message);
   }
  };
- worker.onerror=()=>fail('The search worker could not start. Reload this page over HTTPS or localhost.');
+ worker.onerror=()=>fail('The search worker could not start. Open the page over HTTPS or localhost.');
  worker.postMessage({init:true});
 }
 function fail(message){
@@ -71,60 +92,67 @@ function fail(message){
 }
 function run(req){
  const restart=!!job;job=req;resetContent();
- if(!demo&&!req.id&&!req.a.h&&(req.exact||req.mode==='census'&&Object.keys(req.a).some(k=>!['h','f','flat','sec'].includes(k)))){
-  const mb=manifestInfo.shards.reduce((a,s)=>a+s.bytes,0)/1e6;
-  if(mb>80&&!window.confirm('This full scan can download up to '+Math.ceil(mb)+' MB. Continue?')){
+ $('record').hidden=!req.id;$('search').hidden=!!req.id;
+ if(!demo&&!req.id&&(req.exact||req.mode==='census'&&!fastCensus(req.a))){
+  const amount=volume(req.a,req.mode);
+  if(amount>80e6&&!window.confirm('This count can download up to '+bytes(amount)+'. Continue?')){
    job=null;if(restart)launch();
-   $('progress').textContent='Choose a Hodge number to scan a smaller sample.';return;
+   $('progress').textContent='Choose a Hodge number to reduce the download.';return;
   }
  }
- $('record').hidden=!req.id;$('search').hidden=!!req.id;
  if(req.id)$('detail').textContent='Opening record…';
  else $('progress').textContent='Searching…';
  if(restart)launch();else worker.postMessage(req);
 }
+function validate(){
+ const a=criteria();
+ if(mode==='sets'&&a.fibers&&(!/^\s*[fF]?(?:1[0-6]|[1-9])(?:[,\s]+[fF]?(?:1[0-6]|[1-9]))*\s*$/.test(a.fibers))){
+  notify('Enter fiber types from F1 to F16, separated by spaces or commas.');return false;
+ }
+ if(mode==='sets'&&a.relation==='exact'&&!a.fibers){notify('Enter at least one fiber type. For the empty signature, omit the types and enter size 0.');return false}
+ return true;
+}
 function restore(){
+ if(!info)return;
  const par=new URLSearchParams(location.search);
- form.reset();updateMode(par.get('view'));
+ form.reset();updateMode(par.get('view'));resetContent();
  for(const [k,v] of par){
-  const el=form.elements.namedItem(k);
-  if(!el||el.disabled)continue;
-  if(el.type==='select-one'&&![...el.options].some(o=>o.value===v)){
-   fail('This filter is unavailable in the current version. Reset the filters.');return;
-  }
-  el.value=v;
+  const el=form.elements.namedItem(k);if(!el||el.disabled||!el.name)continue;
+  if(el.type==='select-one'&&![...el.options].some(o=>o.value===v))return fail('This filter is unavailable in this version. Reset the filters.');
+  if(el.type==='checkbox')el.checked=v==='1';else el.value=v;
   if(el.closest('details'))$('advanced').open=true;
  }
- estimate();
- page=Math.min(100000000,Math.max(0,parseInt(par.get('page'),10)||0));
- const s=par.get('id');
- $('id').value=s||'';
+ estimate();page=Math.min(100000000,Math.max(0,parseInt(par.get('page'),10)||0));
+ const s=par.get('id');$('id').value=s||'';
  if(s){
   const id=parseId(s);
-  if(!id){resetContent();$('record').hidden=true;$('search').hidden=false;notify(demo?'The preview accepts example IDs such as EX01.':'Use P{h11}_K{slot}_q{q}.');return}
+  if(!id){$('record').hidden=true;$('search').hidden=false;return notify(demo?'Use EX01 or EX01_q2.':'Use P{h11}_K{slot}_q{q}.')}
   run({id,a:id.h?{h:id.h}:{}});return;
  }
- if(!form.checkValidity()){notify('Check the filter values, then run the search.');return}
- run({mode,a:criteria(),offset:page*size,limit:size});
+ if(!form.checkValidity())return notify('Check the filter values, then run the search.');
+ if(validate())run({mode,a:criteria(),offset:page*size,limit:size});
 }
 function go(params){
  const url=new URL(location.href);url.search=params.toString();url.hash='';
  history.pushState(null,'',url);restore();
 }
 function query(n=0){
- if(!form.reportValidity())return;
+ if(!form.reportValidity()||!validate())return;
  const p=new URLSearchParams(criteria());
  if(mode!=='rows')p.set('view',mode);
  if(n)p.set('page',n);
  go(p);
 }
-function openId(s){
- if(!parseId(s)){notify(demo?'Use EX01 or EX01_q2. Only synthetic IDs are available in this preview.':'Use P{h11}_K{slot} with an optional _q{q}.');return}
- const p=new URLSearchParams(location.search);p.set('id',s);go(p);
+function openId(s,qs){
+ if(!parseId(s))return notify(demo?'Use EX01 or EX01_q2. All preview IDs start with EX.':'Use P{h11}_K{slot} with an optional _q{q}.');
+ const p=new URLSearchParams(location.search);p.set('id',s);
+ p.delete('contains');if(qs!==undefined)p.set('members',qs);else p.delete('members');
+ go(p);
 }
-function link(r){
- const p=new URLSearchParams(location.search);p.set('id',rowID(r));
- return '<a data-id="'+rowID(r)+'" href="?'+text(p)+'">'+rowID(r)+'</a>';
+function link(r,qs,short){
+ const p=new URLSearchParams(location.search),key=qs!==undefined?polyID(r):rowID(r);
+ p.set('id',key);p.delete('members');p.delete('contains');if(qs!==undefined)p.set('members',qs.join(','));
+ return '<a data-id="'+key+'" '+(qs!==undefined?'data-members="'+qs.join(',')+'"':'')+' href="?'+text(p)+'">'+(short?'q'+r.q:key)+'</a>';
 }
 function table(head,rows,active=-1){
  return '<div class="scroll" tabindex="0" aria-label="Scrollable results"><table><thead><tr>'+head.map(s=>'<th scope="col">'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map((row,i)=>'<tr'+(i===active?' class="selected"':'')+'>'+row.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
@@ -132,101 +160,174 @@ function table(head,rows,active=-1){
 const hodge='<i>h</i><sup>1,1</sup>, <i>h</i><sup>2,1</sup>';
 const F=r=>'F<sub>'+r.f+'</sub>';
 const cond=r=>r.flat?'<span class="flat">Flat</span>':'<span class="nonflat">Non-flat</span>';
-const fmt=x=>x==null||x==='.'?'—':text(x);
-const tvh=r=>[r.t,r.v,r.hy].some(t=>t==null)?'—':[r.t,r.v,r.hy].join(', ');
-const alg=r=>r.algebra==='0'?'None':fmt(r.algebra).replace(/([A-G])(\d+)/g,'$1<sub>$2</sub>').replace(/\^(\d+)/g,'<sup>$1</sup>').replaceAll('+',' ⊕ ');
-const mw=r=>r.rank==null?'—':(r.rank?'ℤ'+(r.rank>1?'<sup>'+r.rank+'</sup>':''):'')+(r.torsion==='0'?(r.rank?'':'0'):r.torsion==='.'?'?':(r.rank?' ⊕ ':'')+r.torsion.split(',').map(n=>'ℤ/'+text(n)).join(' ⊕ '));
-const wind=w=>'<span class="winds">('+text(w).replaceAll('/',', ')+')</span>';
-const raw=r=>[rowID(r),...fields.map(k=>r[k]==null?'.':r[k])];
+const baseLabel=r=>r.smooth?'Smooth':'Singular';
+const alg=r=>r.algebra===null?'—':r.algebra==='0'?'None':text(r.algebra).replace(/([A-G])(\d+)/g,'$1<sub>$2</sub>').replace(/\^(\d+)/g,'<sup>$1</sup>').replaceAll('+',' ⊕ ');
+const mw=r=>[(r.rank?'ℤ'+(r.rank>1?'<sup>'+r.rank+'</sup>':''):''),...r.torsion.map(n=>'ℤ/'+text(n))].filter(Boolean).join(' ⊕ ')||'0';
+const wind=w=>'<span class="winds">('+w.join(', ')+')</span>';
+const rowsTable=(data,active=-1)=>table(['Projection',hodge,'Fiber','Flatness','Base','Rays','MW','Nonabelian','K3 dirs.','Signatures'],data.map(r=>[link(r),r.h+', '+r.j,F(r),cond(r),baseLabel(r),r.rays,mw(r),alg(r),r.winds.length,num(r.sets.length)]),active);
+function pairUrl(r,b){
+ const p=new URLSearchParams(location.search);
+ p.set('id',polyID(r));p.set('contains',[r.q,b.q].join(','));return '?'+p;
+}
 function renderResults(data){
- current=data;const {rows,hits,more}=data;
- const unit=mode==='pairs'?'pair':'projection';
+ $('share').disabled=false;current=data;const {rows,hits,more}=data;
+ const unit=mode==='pairs'?'pair':mode==='sets'?'signature':'projection';
  $('heading').textContent=(more?'Matching '+unit+'s':num(hits)+' '+unit+(hits===1?'':'s'))+(demo?' · preview':'');
  $('progress').textContent='';$('csv').disabled=!rows.length;
- if(!rows.length){$('table').innerHTML='<p>No matches on this page. <button class="plain" id="clear">Clear filters</button></p>';return;}
+ if(!rows.length){$('table').innerHTML='<p>No matches on this page. <button class="plain" id="clear">Clear filters</button></p>';return}
  let head,body;
  if(mode==='rows'){
-  head=['Projection',hodge,'Fiber','Flatness','Section','MW','Nonabelian','K3 dirs.','Signatures'];
-  body=rows.map(({r})=>[link(r),r.h+', '+r.j,F(r),cond(r),r.sec?'Yes':'No',mw(r),alg(r),list(r.winds).length,list(r.masks).length]);
-  exportRows=[['id',...fields],...rows.map(({r})=>raw(r))];
+  $('table').innerHTML=rowsTable(rows.map(x=>x.r));
+  exportRows=[['id',...fields],...rows.map(({r})=>[rowID(r),...Object.values(toJSON(r))])];
  }else if(mode==='pairs'){
   head=['Projection','Companion','Fibers','Flatness','Common signatures','Shared K3 directions'];
-  body=rows.map(({r,b,phases,winds})=>[link(r),link(b),F(r)+' × '+F(b),cond(r)+' / '+cond(b),phases.length,winds.map(wind).join(' · ')||'None']);
-  exportRows=[['id','companion','masks','directions'],...rows.map(({r,b,phases,winds})=>[rowID(r),rowID(b),phases.join(','),winds.join(',')])];
+  body=rows.map(({r,b,phases,winds})=>[link(r),link(b),F(r)+' × '+F(b),cond(r)+' / '+cond(b),'<a href="'+text(pairUrl(r,b))+'">'+num(phases.length)+'</a>',winds.map(wind).join(' · ')||'None']);
+  exportRows=[['id','companion','common_signatures','shared_k3'],...rows.map(({r,b,phases,winds})=>[rowID(r),rowID(b),phases,winds])];
+ }else if(mode==='sets'){
+  head=['Polytope',hodge,'Exact signature','Fiber types','Flat maps','Shared K3'];
+  body=rows.map(({r,qs,fs,nflat,winds})=>[link(r,qs),r.h+', '+r.j,showQ(qs),fs.map(f=>F({f})).join(' · ')||'—',nflat,qs.length<2?'—':winds.map(wind).join(' · ')||'None']);
+  exportRows=[['polytope','h11','h21','signature','fibers','flat_maps','shared_k3'],...rows.map(({r,qs,fs,nflat,winds})=>[polyID(r),r.h,r.j,qs,fs,nflat,winds])];
  }else{
-  head=['Fiber','Total','Flat','Non-flat','Flat with section','In a common phase','With a K3 direction'];
-  body=rows.map(r=>['<button class="plain" data-f="'+r.f+'">'+F(r)+'</button>',...[r.n,r.flat,r.n-r.flat,r.ell,r.co,r.nested].map(num)]);
-  exportRows=[['fiber','total','flat','nonflat','flat_with_section','coexisting','nested'],...rows.map(r=>[r.f,r.n,r.flat,r.n-r.flat,r.ell,r.co,r.nested])];
+  head=['Fiber','Total','Flat','Non-flat','Smooth base','Can occur alone','Can coexist','With K3 ruling'];
+  body=rows.map(r=>['<button class="plain" data-f="'+r.f+'">'+F(r)+'</button>',...[r.n,r.flat,r.n-r.flat,r.smooth,r.solo,r.co,r.nested].map(num)]);
+  exportRows=[['fiber','total','flat','nonflat','smooth_base','singleton','coexisting','nested'],...rows.map(r=>[r.f,r.n,r.flat,r.n-r.flat,r.smooth,r.solo,r.co,r.nested])];
  }
- $('table').innerHTML=table(head,body);
+ if(mode!=='rows')$('table').innerHTML=table(head,body);
  $('pageline').hidden=mode==='census'||(!page&&!more&&hits<=size);
  $('prev').disabled=page===0;$('next').disabled=!more&&hits<=(page+1)*size;
- $('pagenum').textContent='Page '+num(page+1);$('count').hidden=!more;
+ $('pagenum').textContent='Page '+num(page+1)+(more?'':' of '+num(Math.ceil(hits/size)));$('count').hidden=!more;
 }
-function incidence(group,sets,active){
- const included=group.filter(r=>r.masks!=='.');
- const qLink=x=>link(x).replace('>'+rowID(x)+'</a>','>q'+x.q+'</a>');
- const header=['Exact mask',...included.map(x=>qLink(x)+'<br>'+F(x)),'K3 directions shared by all'];
- const body=sets.map(({m,qs})=>{
-  const members=included.filter(x=>qs.includes(x.q));
-  const common=list(members[0].winds).filter(w=>members.every(x=>list(x.winds).includes(w)));
-  const marks=included.map(x=>{
-   if(!qs.includes(x.q))return '<span aria-label="Absent">–</span>';
-   const label=rowID(x)+(x.flat?' · flat':' · non-flat');
-   return '<a href="?id='+rowID(x)+'" data-id="'+rowID(x)+'" title="'+label+'" aria-label="'+label+'" class="'+(x.flat?'flat':'nonflat')+'">'+(x.flat?'●':'◆')+'</a>';
-  });
-  return ['<code>0x'+text(m)+'</code>',...marks,common.map(wind).join(' · ')||'None'];
+function matrix(r){
+ return '<span class="math">π<sub>'+r.q+'</sub> = </span><span class="array">'+r.matrix.flat().map(x=>'<span>'+x+'</span>').join('')+'</span>';
+}
+function fan(r){
+ const rays=r.fan;
+ const half=118,mid=150,unit=half/Math.max(...rays.flat().map(Math.abs));
+ const pt=([x,y])=>[mid+x*unit,mid-y*unit].join(',');
+ let axes='',cones='',arrows='',heads='',labels='';
+ const step=Math.max(1,Math.ceil(18/unit));
+ for(let i=-Math.floor(half/(unit*step));i<=Math.floor(half/(unit*step));i++){
+  const x=mid+i*unit*step;
+  axes+='<path stroke="'+(i?'#e2eaee':'#a8b9c2')+'" stroke-width="'+(i?.7:1)+'" d="M'+x+' 17V283 M17 '+x+'H283"/>';
+ }
+ const rows=rays.map(([x,y],i)=>{
+  const d=det([x,y],rays[(i+1)%rays.length]);
+  const idx=i+1,key='v'+idx,p=pt([x,y]),next=pt(rays[idx%rays.length]);
+  const norm=Math.hypot(x,y),dense=rays.length>12;
+  const a=mid+x*132/norm,b=mid-y*132/norm;
+  const title='<title>'+key+' = ('+x+', '+y+')</title>';
+  if(d>1)cones+='<path fill="#fbe5c9" d="M150 150 L'+p+' L'+next+' Z"/>';
+  arrows+='<path d="M150 150 L'+p+'" stroke="#14636d" stroke-width="1.6"/>';
+  heads+='<circle class="tip" data-v="'+i+'" cx="'+(mid+x*unit)+'" cy="'+(mid-y*unit)+'" r="'+(dense?2.6:3.9)+'">'+title+'</circle>';
+  const spaced=rays.every(([u,v],j)=>i===j||(u*x+v*y)/(norm*Math.hypot(u,v))<.985);
+  if(!dense&&spaced)labels+='<text x="'+a+'" y="'+(b+4)+'" text-anchor="middle" fill="#17474e" font-size="12">'+key+'</text>';
+  return ['<button class="plain ray" data-v="'+i+'"><i>v</i><sub>'+idx+'</sub></button>','('+x+', '+y+')',d>1?'<strong class="nonflat">'+d+'</strong>':d];
  });
- const selected=sets.filter(({qs})=>qs.includes(active.q)).length;
- return '<p class="hint"><span class="flat">● Flat</span> &nbsp; <span class="nonflat">◆ Non-flat</span> &nbsp; – Absent &nbsp; · &nbsp; '+selected+' of '+sets.length+' signatures contain q'+active.q+'.</p><div class="matrix">'+table(header,body)+'</div>';
+ const svg='<svg role="img" viewBox="0 0 300 300" aria-label="Base fan in integral lattice coordinates">'+cones+axes+arrows+heads+labels+'<circle cx="150" cy="150" r="3" fill="#172f47"/></svg>';
+ return '<div class="geom"><div><h3>Projection matrix</h3><div class="formula">'+matrix(r)+'</div><div class="tools"><button class="plain" id="copyM">Copy matrix</button><button class="plain" id="tex">Copy LaTeX</button></div><p class="hint">The rows map the ambient lattice to the two coordinates of the base.</p></div><div><h3>Base fan · '+baseLabel(r).toLowerCase()+'</h3>'+svg+'<div class="hint" id="rayinfo">Grid spacing '+step+(r.smooth?'':' · Shading marks a singular cone')+'</div></div><div><h3>Primitive rays</h3>'+table(['Ray','Coordinates','det with next'],rows)+'<button class="plain" id="copyR">Copy rays</button></div></div>';
 }
-function renderRecord({group,id}){
+function incidence(){
+ const input=$('q-list'),raw=input.value.trim();
+ if(raw&&!/^[qQ]?\d+(?:[,\s]+[qQ]?\d+)*$/.test(raw)){$('incidence').textContent='Enter labels such as q0, q2.';return}
+ const want=[...new Set(raw?raw.split(/[,\s]+/).map(v=>+v.replace(/^q/i,'')):[])];
+ if(want.some(q=>!record.some(r=>r.q===q))){$('incidence').textContent='One of these labels is absent from this record.';return}
+ const exact=$('q-match').value==='exact';
+ const chosen=allSets.filter(qs=>(!exact||want.length===qs.length)&&want.every(q=>qs.includes(q)));
+ const n=chosen.length;
+ const header=['Exact signature',...record.map(x=>link(x,undefined,true)+'<br>'+F(x)),'Shared K3 directions'];
+ if(!n){$('incidence').innerHTML='<p class="hint">No exact signature satisfies this selection.</p>';return}
+ let at=0;
+ function draw(){
+  const body=chosen.slice(at,at+60).map(qs=>{
+   const members=record.filter(x=>qs.includes(x.q));
+   const marks=record.map(x=>qs.includes(x.q)?'<a href="?id='+rowID(x)+'" data-id="'+rowID(x)+'" title="'+rowID(x)+'" class="'+(x.flat?'flat':'nonflat')+'">'+(x.flat?'●':'◆')+'</a>':'<span aria-label="Absent">–</span>');
+   return [showQ(qs),...marks,qs.length<2?'—':shared(members).map(wind).join(' · ')||'None'];
+  });
+  $('incidence').innerHTML='<div class="line"><span class="hint">'+num(n)+' of '+num(allSets.length)+' signatures · <span class="flat">● Flat</span> &nbsp; <span class="nonflat">◆ Non-flat</span> &nbsp; – Absent</span>'+(n>60?'<div class="tools"><button id="s-prev" class="plain">Previous</button>'+num(at+1)+'–'+num(Math.min(n,at+60))+'<button id="s-next" class="plain">Next</button></div>':'')+'</div><div class="matrix">'+table(header,body)+'</div>';
+  if(n>60){
+   $('s-prev').disabled=at===0;$('s-next').disabled=at+60>=n;
+   $('s-prev').onclick=()=>{at-=60;draw()};$('s-next').onclick=()=>{at+=60;draw()};
+  }
+ }
+ draw();
+}
+function renderRecord({group,id,source}){
  record=group;
- const r=group.find(a=>a.q===id.q)||group[0];
- const sets=[...new Set(group.flatMap(x=>list(x.masks)))].map(m=>({m,qs:bits(m)}));
- const head=['Projection','Fiber','Flatness','Section','Degree','Base rays','MW','Nonabelian','T, V, H'];
- const tab=table(head,group.map(x=>[link(x),F(x),cond(x),x.sec?'Yes':'No',fmt(x.degree),x.rays,mw(x),alg(x),tvh(x)]),group.indexOf(r));
+ const params=new URLSearchParams(location.search),focus=params.has('members')?params.get('members'):params.get('contains');
+ const r=selected=group.find(a=>a.q===id.q)||group.find(a=>String(a.q)===(focus||'').split(',')[0])||group[0];
+ allSets=signatures(group);
+ const dirs=r.winds;
  let html='<div class="line"><h2>'+polyID(r)+' &nbsp; ('+r.h+', '+r.j+')</h2><div class="tools"><button class="plain" id="permalink">Copy record link</button><button class="plain" id="json">Export JSON ↓</button></div></div>';
- html+='<p>'+group.length+' realizable projection'+(group.length===1?'':'s')+' · '+group.filter(x=>x.flat).length+' flat · '+sets.length+' distinct multi-projection signatures</p>'+tab;
- html+='<h3>'+rowID(r)+' &nbsp; · &nbsp; K3 directions</h3>';
- const dirs=list(r.winds);
- html+=dirs.length?table(['Primitive covector','Coexisting projections sharing this direction'],dirs.map(w=>[wind(w),group.filter(b=>b!==r&&list(b.winds).includes(w)&&list(r.masks).some(m=>list(b.masks).includes(m))).map(link).join(' &nbsp; ')||'None'])):'<p>This projection has no ruling from opposite base rays.</p>';
- html+='<h3>Exact signatures on '+polyID(r)+'</h3>';
- html+=sets.length?incidence(group,sets,r):'<p>No common phase with two or more projections.</p>';
- html+='<p class="hint">Each row describes a distinct set of compatible projections. Only sets of size two or larger are listed. Select a symbol to inspect its projection. <a href="guide.html#phase">How to read masks and directions</a></p>';
+ html+='<p>'+group.length+' realizable projection'+(group.length===1?'':'s')+' · '+group.filter(x=>x.flat).length+' flat · '+num(allSets.length)+' exact signature'+(allSets.length===1?'':'s')+'</p>'+rowsTable(group,group.indexOf(r));
+ html+='<div class="line sel"><h3>'+rowID(r)+' &nbsp; · &nbsp; '+F(r)+'</h3><div class="tools"><button class="plain" id="geojson">Copy geometry as JSON</button>'+(source?'<a href="'+text(relative(source))+'" download>Source TSV.gz ↓</a>':'')+'</div></div>'+fan(r);
+ html+='<h3>K3 directions of q'+r.q+'</h3>';
+ html+=dirs.length?table(['Primitive covector','Coexisting projections sharing this direction'],dirs.map(w=>[wind(w),group.filter(b=>b!==r&&b.winds.some(u=>sigKey(u)===sigKey(w))&&r.sets.some(qs=>qs.includes(b.q))).map(b=>link(b)).join(' &nbsp; ')||'None'])):'<p>This base has no pair of opposite rays.</p>';
+ html+='<h3 id="exact">Exact signatures on '+polyID(r)+'</h3><p class="hint">'+(r.empty?'The empty set occurs.':'Every phase has at least one projection.')+' '+(single(r)?'The singleton {q'+r.q+'} occurs.':'Every phase containing q'+r.q+' also contains a companion.')+' <a href="guide.html#phase">Conventions</a></p>';
+ html+='<form class="tools" id="q-form"><label for="q-match">Show sets</label><select id="q-match"><option value="contains">Containing</option><option value="exact">Equal to</option></select><input id="q-list" aria-label="Projection labels" placeholder="e.g. q0, q2"><button class="outline">Apply</button><button class="plain" type="button" id="q-reset">Show all</button></form><div id="incidence"></div>';
  $('detail').innerHTML=html;
+ $('q-list').value=focus?focus.split(',').map(q=>'q'+q).join(', '):'';
+ $('q-match').value=params.has('members')?'exact':'contains';
+ function update(){
+  incidence();
+  const url=new URL(location.href);url.searchParams.delete('members');url.searchParams.delete('contains');
+  const q=$('q-list').value.trim().replace(/[qQ]/g,'').split(/[,\s]+/).join(',');
+  if(q||$('q-match').value==='exact')url.searchParams.set($('q-match').value==='exact'?'members':'contains',q);
+  history.replaceState(null,'',url);
+ }
+ $('q-form').onsubmit=e=>{e.preventDefault();update()};
+ $('q-reset').onclick=()=>{$('q-list').value='';$('q-match').value='contains';update()};
+ incidence();
+ $('detail').querySelectorAll('[data-v]').forEach(el=>{
+  const i=+el.dataset.v;
+  function mark(){
+   $('detail').querySelectorAll('[data-v]').forEach(v=>v.classList.toggle('picked',+v.dataset.v===i));
+   $('rayinfo').textContent='v'+(i+1)+' = ('+r.fan[i].join(', ')+') · det with next = '+det(r.fan[i],r.fan[(i+1)%r.rays]);
+  }
+  el.onfocus=el.onmouseenter=el.onclick=mark;
+ });
  $('record').scrollIntoView({block:'start'});
+ if(focus!==null)$('exact').scrollIntoView({block:'start'});
 }
 function download(name,body,type){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type}));
  a.download=(demo?'SYNTHETIC-':'')+name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
-async function copy(b){
+async function copy(b,value){
  const old=b.textContent;
- try{await navigator.clipboard.writeText(location.href);b.textContent='Link copied';setTimeout(()=>b.textContent=old,1700)}
- catch{notify('Copy the link from the browser address bar.')}
+ try{await navigator.clipboard.writeText(value);b.textContent='Copied';setTimeout(()=>b.textContent=old,1400)}
+ catch{const el=document.createElement('textarea');el.readOnly=true;el.value=value;b.after(el);el.focus();el.select();el.onblur=()=>el.remove()}
+}
+function reset(){
+ $('advanced').open=false;go(new URLSearchParams(mode==='rows'?{}:{view:mode}));
 }
 form.onsubmit=e=>{e.preventDefault();query()};
-$('reset-filters').onclick=()=>{$('advanced').open=false;go(new URLSearchParams(mode==='rows'?{}:{view:mode}))};
+$('reset-filters').onclick=reset;
 form.oninput=()=>{
  estimate();
- if(!job&&current){$('pageline').hidden=true;$('progress').textContent='Filters changed. Run the search to update these results.'}
+ if(current||job){if(job){job=null;launch()}$('pageline').hidden=true;$('progress').textContent='Filters changed. Run the search to update these results.';$('csv').disabled=$('share').disabled=true}
 };
 $('lookup').onsubmit=e=>{e.preventDefault();openId($('id').value.trim())};
 $('prev').onclick=()=>{query(Math.max(0,page-1));$('results').scrollIntoView()};
 $('next').onclick=()=>{query(page+1);$('results').scrollIntoView()};
 $('count').onclick=()=>run({mode,a:criteria(),offset:page*size,limit:size,exact:true});
-$('back').onclick=()=>{const p=new URLSearchParams(location.search);p.delete('id');go(p)};
-$('csv').onclick=()=>download(mode+'.csv',exportRows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n','text/csv');
+$('back').onclick=()=>{const p=new URLSearchParams(location.search);for(const k of ['id','members','contains'])p.delete(k);go(p)};
+const csvValue=v=>'"'+String(v==null?'':typeof v==='object'?JSON.stringify(v):v).replaceAll('"','""')+'"';
+$('csv').onclick=()=>download(mode+'.csv',exportRows.map(row=>row.map(csvValue).join(',')).join('\r\n')+'\r\n','text/csv');
 document.addEventListener('click',e=>{
- const b=e.target.closest('button,a');if(!b)return;
+ const b=e.target.closest('button,a');if(!b||!info)return;
  if(b.dataset.mode){updateMode(b.dataset.mode);query()}
  if(b.dataset.f){form.elements.f.value=b.dataset.f;updateMode('rows');query()}
- if(b.dataset.id&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();openId(b.dataset.id)}
- if(b.id==='clear')go(new URLSearchParams());
+ if(b.dataset.id&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();openId(b.dataset.id,b.dataset.members)}
+ if(b.id==='clear')reset();
  if(b.id==='cancel'){job=null;launch();$('progress').textContent='Search stopped. Narrow the filters or search again.'}
- if(['share','permalink'].includes(b.id))copy(b);
- if(b.id==='json')download(polyID(record[0])+'.json',JSON.stringify({version:manifestInfo.version,synthetic:demo,projections:record},null,2),'application/json');
+ if(['share','permalink'].includes(b.id))copy(b,location.href);
+ if(!selected)return;
+ const r=selected;
+ if(b.id==='copyM')copy(b,JSON.stringify(r.matrix));
+ if(b.id==='copyR')copy(b,JSON.stringify(r.fan));
+ if(b.id==='tex')copy(b,'\\begin{pmatrix}'+r.matrix.map(row=>row.join(' & ')).join(' \\\\ ')+'\\end{pmatrix}');
+ if(b.id==='geojson')copy(b,JSON.stringify({synthetic:demo,id:rowID(r),projection_matrix:r.matrix,base_rays:r.fan}));
+ if(b.id==='json')download(polyID(r)+'.json',JSON.stringify({version:info.version,synthetic:demo,id:polyID(r),selected:rowID(r),exact_signatures:allSets,projections:record.map(toJSON)},null,2),'application/json');
 });
 window.onpopstate=restore;
 launch();

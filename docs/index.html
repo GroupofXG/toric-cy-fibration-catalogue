@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Toric Calabi–Yau fibration catalogue</title>
-<meta name="description" content="Explore toric genus-one fibrations, common triangulations and shared K3 fibrations.">
+<meta name="description" content="Query toric genus-one fibrations, projection matrices, base fans and exact signatures on a common resolution.">
 <link rel="stylesheet" href="style.css"><link rel="icon" href="mark.svg">
 <script defer src="config.js"></script><script defer src="model.js"></script><script defer src="catalogue.js"></script>
 </head><body>
@@ -10,39 +10,43 @@
 <nav><a href="guide.html">Field guide</a><a href="guide.html#python">Python</a><a href="#data">Downloads</a><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue">GitHub ↗</a></nav></div></header>
 <main class="wrap">
 <h1>Toric Calabi–Yau fibration catalogue</h1>
-<p class="intro">Find genus-one fibrations on a toric hypersurface and compare the projections that coexist in a single phase.</p>
-<div id="banner" class="banner"><strong>Interface preview</strong> The examples are synthetic. Research data have not been released. <a href="?id=EX01_q2">Explore an example →</a></div>
-<noscript>Enable JavaScript to use the search.</noscript>
-<form id="lookup"><label for="id">Catalogue ID</label><input id="id" spellcheck="false" autocomplete="off" placeholder="Try EX01 or EX01_q2" required><button class="outline">Open record</button><a href="guide.html#ids">ID format</a></form>
+<p class="intro">Find genus-one fibrations on a Calabi–Yau hypersurface and compare the projections realized on the same toric phase.</p>
+<div id="banner" class="banner" aria-live="polite">Reading the catalogue index…</div>
+<noscript>Enable JavaScript for interactive search.</noscript>
+<form id="lookup"><label for="id">Catalogue ID</label><input id="id" spellcheck="false" autocomplete="off" placeholder="Polytope or projection ID" required><button class="outline">Open record</button><a href="guide.html#ids">ID format</a></form>
 <p id="notice" role="alert" hidden></p>
 <section id="search">
-<div class="modes" role="group" aria-label="Result type"><button data-mode="rows" aria-pressed="true">Projections</button><button data-mode="pairs" aria-pressed="false">Coexisting pairs</button><button data-mode="census" aria-pressed="false">Fiber census</button></div>
+<div class="modes" role="group" aria-label="Result type"><button data-mode="rows" aria-pressed="true">Projections</button><button data-mode="sets" aria-pressed="false">Exact signatures</button><button data-mode="pairs" aria-pressed="false">Coexisting pairs</button><button data-mode="census" aria-pressed="false">Fiber census</button></div>
 <p id="scope"></p>
 <form id="filters">
-<div class="fields">
+<div class="fields" id="primary">
 <label>Hodge number <i>h</i><sup>1,1</sup><select name="h"><option value="">All</option></select></label>
 <label>Hodge number <i>h</i><sup>2,1</sup><input name="j" type="number" min="0" max="491" placeholder="Any"></label>
-<label>Fiber polygon<select name="f"><option value="">All types</option></select></label>
-<label>Flatness<select name="flat"><option value="">Either</option><option value="1">Flat</option><option value="0">Non-flat</option></select></label>
-<label>Rational section<select name="sec"><option value="">Either</option><option value="1">With section</option><option value="0">Without section</option></select></label>
+<label class="map-field">Fiber polygon<select name="f"><option value="">All types</option></select></label>
+<label class="map-field">Flatness<select name="flat"><option value="">Either</option><option value="1">Flat</option><option value="0">Non-flat</option></select></label>
+<label class="map-field">Base fan<select name="smooth"><option value="">Either</option><option value="1">Smooth</option><option value="0">Singular</option></select></label>
+<label class="set-field" hidden>Fiber types<input name="fibers" placeholder="e.g. F2, F5, F5" maxlength="100" autocomplete="off"></label>
+<label class="set-field" hidden>Type matching<select name="relation"><option value="">Contains these</option><option value="exact">Exactly these</option></select></label>
+<label class="set-field" hidden>Signature size<input type="number" min="0" name="length" placeholder="Any, including 0"></label>
 </div>
+<div id="set-fields" class="actions" hidden>
+<label><input type="checkbox" name="allflat" value="1"> All members flat</label>
+<label><input type="checkbox" name="common" value="1"> One K3 direction shared by all</label>
+<a href="guide.html#phase">How to read a signature</a></div>
 <div class="fields pairs" id="pair-fields" hidden>
 <label>Companion fiber<select name="other"><option value="">All types</option></select></label>
 <label>Companion flatness<select name="both"><option value="">Either</option><option value="1">Flat</option><option value="0">Non-flat</option></select></label>
 <label>Shared K3 fibration<select name="k3"><option value="">Either</option><option value="1">Shared direction</option><option value="0">No shared direction</option></select></label></div>
 <details id="advanced"><summary>Geometry and physics filters</summary>
 <div class="fields">
-<label>Base rays<input type="number" name="rays" min="3" placeholder="Any"></label>
+<label>Number of base rays<input type="number" name="rays" min="3" placeholder="Any"></label>
 <label>Min. K3 directions<input type="number" name="nk" min="0" placeholder="Any"></label>
-<label>Min. phase size<input type="number" name="size" min="2" placeholder="Any"></label>
+<label>Min. signature size<input type="number" name="size" min="1" placeholder="Any"></label>
+<label>Singleton signature<select name="solo"><option value="">Either</option><option value="1">Realized</option><option value="0">Absent</option></select></label>
 <label>MW rank<input name="rank" type="number" min="0" placeholder="Any"></label>
-<label>MW torsion<select name="tor"><option value="">Any</option><option value="0">Trivial</option><option value="1">Nontrivial</option></select></label>
-<label>Multisection degree<input type="number" name="degree" min="1" placeholder="Any"></label>
-<label>Gauge factor<input name="g" maxlength="6" autocapitalize="characters" pattern="[a-gA-G][1-9][0-9]*|0" title="One Lie algebra factor, e.g. A1, or 0 for no nonabelian algebra" placeholder="e.g. A1"></label>
-<label>Tensor count <i>T</i><input name="t" type="number" min="0" placeholder="Any"></label>
-<label>Vector count <i>V</i><input name="v" type="number" min="0" placeholder="Any"></label>
-<label>Hyper count <i>H</i><input name="hy" type="number" min="0" placeholder="Any"></label>
-</div><p class="hint">The gauge algebra and multiplet counts are available only for flat projections. <a href="guide.html#physics">Conventions</a></p></details>
+<label>MW torsion<select name="tor"><option value="">Any</option><option value="0">Trivial</option><option value="2">ℤ/2</option><option value="3">ℤ/3</option><option value="2,2">ℤ/2 ⊕ ℤ/2</option></select></label>
+<label>Gauge factor<input name="g" maxlength="6" autocapitalize="characters" pattern="[a-gA-G][1-9][0-9]*|0" title="One Lie algebra factor, e.g. A1, or 0 for no nonabelian factor" placeholder="e.g. A1"></label>
+</div><p class="hint">Gauge factors refer to the codimension-one nonabelian algebra of the Jacobian for flat maps. <a href="guide.html#physics">Conventions</a></p></details>
 <div class="actions"><button id="submit">Search projections</button><button type="button" id="reset-filters" class="plain">Reset filters</button><span id="estimate"></span></div>
 </form>
 <div id="results">
@@ -50,7 +54,7 @@
 <div id="progress" role="status"></div><div id="table"></div>
 <div class="line" id="pageline"><div id="pager"><button class="outline" id="prev">Previous</button><span id="pagenum"></span><button class="outline" id="next">Next</button></div><button class="plain" id="count">Count all matches</button></div></div></section>
 <article id="record" hidden><button id="back" class="plain">← Back to results</button><div id="detail"></div></article>
-<section class="bottom" id="data"><h2>Data access</h2>
-<p id="availability">The preview uses invented records to demonstrate the search. Catalogue files will be listed here after verification and release.</p>
+<section class="bottom" id="data"><h2>Coverage and downloads</h2>
+<div id="availability"></div>
 <p><a href="guide.html">Read the field guide</a> &nbsp; · &nbsp; <a href="guide.html#python">Query with Python</a></p></section>
 </main><footer class="wrap">Group of XG &nbsp; / &nbsp; <a href="https://groupofxg.github.io/toric-cy-orientifold-catalogue/">CY Orientifolds ↗</a></footer></body></html>
