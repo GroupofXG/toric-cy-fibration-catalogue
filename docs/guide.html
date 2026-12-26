@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Field guide · CY Fibrations</title><link rel="stylesheet" href="style.css"><link rel="icon" href="mark.svg">
-<script defer src="config.js"></script><script defer src="guide.js"></script></head>
+</head>
 <body><header><div class="wrap mast"><a class="mark" href="./"><img src="mark.svg" alt="" width="34" height="34">CY Fibrations</a>
 <nav><a href="./">Catalogue</a><a href="#phase">Signatures</a><a href="#schema">Columns</a><a href="#python">Python</a></nav></div></header>
 <main class="wrap guide"><h1>Field guide</h1>
 <p class="intro">Start with one projection, test which maps can coexist, or count projections by fiber polygon.</p>
-<p id="demo" class="banner">The interface preview uses invented examples. <a href="./?id=EX01_q2">Open EX01_q2 →</a></p>
+<p class="banner"><strong>v1.0.0</strong> <a href="./?id=P13_K4658_q5">Inspect a projection →</a> <a href="./#data">Download files ↓</a></p>
 <h2 id="ids">Identify a projection</h2>
 <p><code>P{h11}_K{slot}_q{q}</code> identifies one labeled projection. The slot is the one-based ordinal of the polytope in a fixed <i>h</i><sup>1,1</sup> block. The original candidate index <code>q</code> starts at zero and can have gaps. Omit the suffix to open the full polytope. These identifiers are specific to the fibration catalogue. To compare maps across different orderings, use the quotient matrix and the prescribed rays in the same lattice basis.</p>
 <p>Each listed projection admits a compatible fine, regular, star triangulation (FRST) for the prescribed fan. Several embeddings of the same polygon can have distinct labels. A polytope without a realizable projection has no individual entry. The paper tables also count such polytopes.</p>
@@ -24,7 +24,7 @@
 <p>The Mordell–Weil group is specified by its free rank and the invariant factors of its torsion subgroup. For a genus-one fibration without a section, these data refer to the Jacobian. The nonabelian algebra is the codimension-one algebra of the Jacobian for flat projections. A query for <code>A1</code> selects that simple factor with any positive multiplicity.</p>
 <p><code>A1^2+D4</code> means two copies of A<sub>1</sub> and one copy of D<sub>4</sub>. <code>0</code> denotes a trivial nonabelian algebra. A dash indicates that the algebra is unavailable. In particular, a non-flat map carries no gauge-algebra entry here.</p>
 <h2 id="schema">Column definitions</h2>
-<p>Each gzip-compressed file is a tab-separated table with a header. Array-valued cells contain JSON. The manifest gives inclusive slot bounds and a SHA-256 digest for every file. All projections of one polytope stay in one file.</p>
+<p>The <a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.0.0/toric-cy-fibrations-v1.0.0.zip">complete ZIP</a> contains gzip-compressed tab-separated tables with a header. The website decodes a compact index and verifies the original TSV digest before offering each table uncompressed. Both formats have the same columns. Array-valued cells contain JSON. Both manifests give inclusive slot bounds and a SHA-256 digest for each file. All projections of one polytope stay together.</p>
 <dl>
 <dt>h11, slot, h21, q, F</dt><dd>Hodge numbers and labels as above. The integer F ranges from 1 to 16.</dd>
 <dt>flat, n_rays, smooth_base</dt><dd>Flatness flag, number of primitive rays and smoothness flag of the base. Flags use 1 for yes and 0 for no.</dd>
@@ -34,13 +34,18 @@
 <dt>projection_matrix, base_rays</dt><dd>Two rows of four integers and the cyclic list of primitive two-dimensional rays.</dd>
 </dl>
 <p>Export the current result page as CSV or download the whole polytope as JSON from any projection. In the fiber census, the singleton and coexistence columns overlap. One label can occur both alone and with companions on different phases.</p>
+<h2 id="tables">Paper tables</h2>
+<p>For the flat fraction at fixed polygon and <i>h</i><sup>1,1</sup>, use <code>h11_fiber_flatness.csv</code>. Divide <code>flat</code> by <code>flat + nonflat</code> for the fraction among realizable projections. For the full candidate sample, divide by <code>candidates</code>. Each row of <code>k3_by_fiber_pair.csv</code> counts distinct unordered pairs of labels. The last column requires two flat maps and at least one common direction.</p>
+<p>In <code>atlas_cells.csv</code>, join <code>vector_id</code> to <code>atlas_vectors.csv</code> to obtain the multiplicity of each of the sixteen fiber types. A polytope contributes once to each multiplicity vector it realizes, even if several exact signatures yield that vector.</p>
 <h2 id="python">Read the same records in Python</h2>
-<p><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue/blob/main/tools/catalogue.py">catalogue.py</a> uses Python 3.10 or later and the standard library. Pass a local manifest or a URL. The reader verifies each selected file before decoding it. A direct ID lookup fetches at most one data file.</p>
-<pre>python tools/catalogue.py manifest.json --h11 13 --flat 1 --limit 5
-python tools/catalogue.py manifest.json --h11 13 --pairs --shared-k3
-python tools/catalogue.py manifest.json --h11 13 --signatures --size 3</pre>
-<p>From the repository root, extract the first polytope in a selected block and inspect its exact sets.</p>
-<pre>from tools.catalogue import groups, signatures, pairs
+<p><a href="./catalogue.py" download>Download catalogue.py</a> for Python 3.10 or later. It uses the standard library. The online reader verifies each selected file and reconstructs the TSV from the compact index. A direct ID lookup fetches the manifest and at most one data file.</p>
+<pre>python catalogue.py https://groupofxg.github.io/toric-cy-fibration-catalogue/data/manifest.json --id P13_K4658_q5</pre>
+<p>For offline use, extract the complete ZIP, open the extracted directory and use the included reader with the local manifest.</p>
+<pre>python catalogue.py manifest.json --h11 13 --flat 1 --limit 5
+python catalogue.py manifest.json --h11 13 --pairs --shared-k3
+python catalogue.py manifest.json --h11 13 --signatures --size 3</pre>
+<p>From the extracted directory, extract the first polytope in a selected block and inspect its exact sets.</p>
+<pre>from catalogue import groups, signatures, pairs
 
 rows = next(groups("manifest.json", h=13))
 print(signatures(rows))

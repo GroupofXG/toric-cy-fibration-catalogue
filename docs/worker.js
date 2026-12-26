@@ -1,5 +1,5 @@
 'use strict';
-importScripts('config.js','model.js');
+importScripts('config.js?v=1.0.0','model.js?v=1.0.0','codec.js?v=1.0.0');
 let base,manifest,resume;
 const cache=new Map();
 async function init(){
@@ -11,7 +11,7 @@ async function init(){
   const res=await fetch(base,{cache:'no-cache'});
   if(!res.ok)throw Error('Cannot load the catalogue manifest.');
   manifest=await res.json();
-  if(manifest.schema!==2||!manifest.shards||!manifest.shards.length)throw Error('Unsupported catalogue version.');
+  if(![2,3].includes(manifest.schema)||!manifest.shards||!manifest.shards.length)throw Error('Unsupported catalogue version.');
  }
  const {version,shards,totals,tables}=manifest;
  postMessage({kind:'ready',version,shards,totals,tables});
@@ -19,15 +19,7 @@ async function init(){
 async function shard(s){
  if(demo)return fixtures().filter(line=>line.startsWith(s.h+'\t'));
  if(cache.has(s.path))return cache.get(s.path);
- const resp=await fetch(new URL(s.path,base));
- if(!resp.ok)throw Error('Could not load '+s.path+'. Try the search again.');
- const blob=await resp.blob();
- const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
- const hex=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
- if(hex!==s.sha256||blob.size!==s.bytes)throw Error('Checksum mismatch in '+s.path+'. Results withheld.');
- const raw=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
- const lines=raw.trimEnd().split('\n');
- if(lines.shift()!==fields.join('\t')||lines.length!==s.rows)throw Error('Unexpected schema or row count in '+s.path);
+ const lines=await readPart(s,base);
  if(cache.size>=4)cache.delete(cache.keys().next().value);
  cache.set(s.path,lines);
  return lines;
@@ -83,7 +75,21 @@ async function search({mode,a,id,offset,limit,exact}){
   used+=s.bytes;
   postMessage({kind:'progress',i:idx,n:chunks.length,h:s.h,hits});
   let group=[];
-  for(const line of await shard(s)){
+  const part=await shard(s);
+  if(part.row){
+   for(let i=0;i<part.n;++i){
+    if(id&&part.slot[i]!==id.slot)continue;
+    if(a.j&&part.j[i]!==+a.j)continue;
+    if(group.length&&part.slot[i]!==group[0].slot){
+     if(consume(group,s))return;
+     group=[];
+    }
+    if(mode==='rows'||mode==='census'){
+     if((a.f&&+a.f!==part.f[i])||(a.flat&&+a.flat!==part.flat[i])||(a.rank&&+a.rank!==part.rank[i]))continue;
+    }
+    group.push(parseRow(part.row(i)));
+   }
+  }else for(const line of part){
    const cut=line.indexOf('\t')+1;
    const slot=parseInt(line.slice(cut,cut+12),10);
    if(id&&slot!==id.slot)continue;

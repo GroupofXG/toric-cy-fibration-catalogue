@@ -151,3 +151,4 @@ input[type=checkbox]{accent-color:var(--teal);min-height:0;width:1.07rem;height:
  .matrix th:first-child,.matrix td:first-child{white-space:normal;min-width:7.5rem;max-width:8rem}
 }
 dl{margin:1.3rem 0}dt{font: .95rem/1.5 Consolas,monospace;color:var(--teal)}dd{margin:.28rem 0 1rem 0;max-width:72ch} .guide pre{white-space:pre}
+.downloads{display:flex;flex-wrap:wrap;gap:.55rem 1.75rem;font-weight:600}#availability details{margin-bottom:1rem}

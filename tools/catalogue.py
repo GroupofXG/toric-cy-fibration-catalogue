@@ -30,7 +30,7 @@ def decode(row):
 
 
 def read(source, relative=''):
-    if relative and not re.fullmatch(r'parts/h[0-9]+-[0-9]+\.tsv\.gz', relative):
+    if relative and not re.fullmatch(r'(?:parts/h[0-9]+-[0-9]+\.tsv\.gz|index/h[0-9]+-[0-9]+\.bin)', relative):
         raise ValueError('Unexpected shard path')
     if urlparse(str(source)).scheme in ('http', 'https'):
         with urlopen(urljoin(str(source), relative), timeout=90) as reply:
@@ -39,10 +39,73 @@ def read(source, relative=''):
     return (path.parent / relative if relative else path).read_bytes()
 
 
+def decode_columns(raw, part):
+    """Rebuild one canonical TSV from the compact web edition."""
+    pos = 4
+
+    def integer():
+        nonlocal pos
+        value = 0
+        for shift in range(0, 35, 7):
+            b = raw[pos]
+            pos += 1
+            value |= (b & 127) << shift
+            if b < 128:
+                return value
+        raise ValueError('Invalid web index integer')
+
+    n, h = integer(), integer()
+    if raw[:4] != b'CYF1' or n != part['rows'] or h != part['h']:
+        raise ValueError('Invalid web index header')
+
+    def column():
+        return [integer() for _ in range(n)]
+
+    def dictionary():
+        nonlocal pos
+        values = []
+        for _ in range(integer()):
+            end = raw.index(b'\n', pos)
+            values.append(raw[pos:end].decode('ascii'))
+            pos = end + 1
+        return values, column()
+
+    slots = list(itertools.accumulate(column()))
+    j, q, f, flat, rank, empty = (column() for _ in range(6))
+    (t, ti), (g, gi), (s, si), (m, mi), (b, bi) = (dictionary() for _ in range(5))
+    if pos != len(raw) or slots[0] != part['first'] or slots[-1] != part['last']:
+        raise ValueError('Unexpected slot bounds')
+    fans = [json.loads(x) for x in b]
+    matrices = [json.loads(x) for x in m]
+    base, opposite = [], []
+    for rays in fans:
+        smooth = all(x*v-y*u == 1 for (x,y),(u,v) in zip(rays,rays[1:]+rays[:1]))
+        base.append((len(rays), int(smooth)))
+        opposite.append([(x,y) for x,y in rays if (x,y) > (0,0) and [-x,-y] in rays])
+    directions = {}
+    lines = ['\t'.join(FIELDS)]
+    for i in range(n):
+        a, d = mi[i], bi[i]
+        if (a, d) not in directions:
+            u, v = matrices[a]
+            found = []
+            for x,y in opposite[d]:
+                w = tuple(y*l-x*r for l,r in zip(u,v))
+                found.append(max(w, tuple(-l for l in w)))
+            directions[a,d] = json.dumps(sorted(found), separators=(',',':'))
+        row = [h, slots[i], j[i], q[i], f[i], flat[i], *base[d], rank[i], t[ti[i]],
+               g[gi[i]], directions[a,d], s[si[i]], empty[i], m[a], b[d]]
+        lines.append('\t'.join(map(str, row)))
+    table = ('\n'.join(lines)+'\n').encode('ascii')
+    if hashlib.sha256(table).hexdigest() != part['tsv_sha256']:
+        raise ValueError('Reconstructed TSV differs from the release')
+    return table
+
+
 def groups(source, h=None, slot=None, *, fiber=None, rank=None):
     """Yield all the rows of each selected polytope together, including companions."""
     manifest = json.loads(read(source))
-    if manifest['schema'] != 2:
+    if manifest['schema'] not in (2, 3):
         raise ValueError('Unsupported catalogue schema')
     for part in manifest['shards']:
         if h is not None and part['h'] != h:
@@ -59,6 +122,8 @@ def groups(source, h=None, slot=None, *, fiber=None, rank=None):
         if len(data) != part['bytes'] or hashlib.sha256(data).hexdigest() != part['sha256']:
             raise ValueError('Checksum mismatch in ' + part['path'])
         plain = gzip.decompress(data)
+        if manifest['schema'] == 3:
+            plain = decode_columns(plain, part)
         reader = csv.reader(io.StringIO(plain.decode('ascii')), delimiter='\t')
         if next(reader) != FIELDS or plain.count(b'\n') != part['rows'] + 1:
             raise ValueError('Unexpected schema or row count')

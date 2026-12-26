@@ -1,0 +1,56 @@
+name: Publish verified catalogue
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalogue-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check readers
+        run: |
+          node tests/check.js
+          python3 -B -m unittest discover -s tests
+      - name: Verify and extract the published catalogue
+        run: |
+          curl --fail --location --silent --show-error --retry 4 --retry-all-errors \
+            --output release.zip 'https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.0.0/toric-cy-fibrations-v1.0.0.zip'
+          echo '0a5b82b585e001ec863a808e65eacd9fbe0df340865105b97d3f5ac4e11fe3f3  release.zip' | sha256sum -c -
+          unzip -q release.zip -d archive
+          (cd archive && sha256sum --quiet -c SHA256SUMS)
+      - name: Build compact search files
+        run: python3 -u tools/build_pages.py archive public
+      - name: Compare every reconstructed TSV with the original
+        run: |
+          node tests/verify_web.js public 0 0 2 &
+          first=$!
+          node tests/verify_web.js public 0 1 2
+          wait "$first"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the verified catalogue
+        id: deployment
+        uses: actions/deploy-pages@v4

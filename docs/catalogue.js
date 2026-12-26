@@ -40,6 +40,27 @@ function resetContent(){
  $('table').replaceChildren();$('heading').textContent='Results';$('detail').replaceChildren();notify();
 }
 const relative=path=>new URL(path,new URL(self.CATALOGUE_MANIFEST,location.href)).href;
+function partLink(path,label){
+ const s=info.shards.find(x=>x.path===path);
+ if(!s)return '';
+ if(!s.tsv_sha256)return '<a href="'+text(relative(path))+'" download>'+text(label||path.split('/').pop())+'</a>';
+ const name=path.split('/').pop().replace(/\.bin$/,'.tsv');
+ return '<button class="plain" data-source="'+text(path)+'">'+text(label||name+' ↓')+'</button>';
+}
+async function downloadPart(b){
+ const part=info.shards.find(s=>s.path===b.dataset.source);
+ if(!part||b.disabled)return;
+ const label=b.textContent;
+ b.disabled=true;b.textContent='Verifying…';
+ try{
+  const table=await readPart(part,new URL(self.CATALOGUE_MANIFEST,location.href));
+  const data=new TextEncoder().encode(columnsToTsv(table));
+  if(await sha256Hex(data)!==part.tsv_sha256)throw Error('Reconstructed TSV does not match the release.');
+  download(part.path.split('/').pop().replace(/\.bin$/,'.tsv'),data,'text/tab-separated-values');
+  b.textContent='Verified ↓';
+ }catch(e){b.textContent='Retry download';notify(e.message)}
+ finally{b.disabled=false;setTimeout(()=>{b.textContent=label},2200)}
+}
 function setup(data){
  info=data;
  const hs=[...new Set(data.shards.map(s=>s.h))].sort((a,b)=>a-b);
@@ -53,13 +74,16 @@ function setup(data){
   $('banner').innerHTML='<strong>'+text(data.version)+'</strong> '+num(t.projections)+' projections · '+num(t.flat)+' flat · '+num(t.projections-t.flat)+' non-flat'+(self.CATALOGUE_EXAMPLE?' <a href="?id='+encodeURIComponent(self.CATALOGUE_EXAMPLE)+'">Example →</a>':'');
   $('id').placeholder=self.CATALOGUE_EXAMPLE||'P{h11}_K{slot} or P{h11}_K{slot}_q{q}';
   const sum=data.shards.reduce((n,s)=>n+s.bytes,0);
-  $('availability').innerHTML='<p>'+num(t.polytopes)+' polytopes with a realizable projection. Each file keeps all projections of a polytope together. '+num(data.shards.length)+' compressed TSV files, '+bytes(sum)+' in total.</p>'+
-    '<p><a href="'+text(self.CATALOGUE_MANIFEST)+'" download>Manifest</a> &nbsp; · &nbsp; <a href="'+text(relative('SHA256SUMS'))+'" download>SHA-256 checksums</a> &nbsp; · &nbsp; <a href="guide.html#schema">Column definitions</a></p>'+
+  const release='https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.0.0/';
+  const bulk=data.version==='v1.0.0'?
+    '<p class="downloads"><a href="'+release+'toric-cy-fibrations-v1.0.0.zip">Full catalogue · ZIP, 2.11 GB ↓</a><a href="'+release+'fibration-tables-v1.0.0.zip">All tables · ZIP, 1.39 MB ↓</a><a href="'+release+'SHA256SUMS.txt">ZIP checksums</a></p>':'';
+  $('availability').innerHTML='<p>'+num(t.polytopes)+' polytopes with a realizable projection. Each file keeps all labels of a polytope together. The search index has '+num(data.shards.length)+' parts ('+bytes(sum)+' in total). You can download a single table or a block of projections below.</p>'+bulk+
     '<details><summary>Paper tables · CSV</summary><div id="tables">'+data.tables.map(t=>'<a download href="'+text(relative(t.path))+'">'+text(t.path.split('/').pop())+'</a>').join('')+'</div></details>'+
-    '<details><summary>Projection files by Hodge number · TSV.gz</summary><p><label for="volume">Select h<sup>1,1</sup> </label><select id="volume">'+hs.map(h=>'<option>'+h+'</option>').join('')+'</select></p><div id="parts"></div></details>';
+    '<details><summary>Projection files by Hodge number · TSV</summary><p><label for="volume">Select h<sup>1,1</sup> </label><select id="volume">'+hs.map(h=>'<option>'+h+'</option>').join('')+'</select></p><div id="parts"></div></details>'+
+    '<p><a href="'+text(self.CATALOGUE_MANIFEST)+'" download>Index manifest</a> &nbsp; · &nbsp; <a href="'+text(relative('SHA256SUMS'))+'" download>Index checksums</a> &nbsp; · &nbsp; <a href="guide.html#schema">Column definitions</a></p>';
   $('volume').onchange=()=>{
    const parts=info.shards.filter(s=>s.h===+$('volume').value);
-   $('parts').innerHTML=table(['File','Slots','Projections','Size'],parts.map(s=>['<a href="'+text(relative(s.path))+'" download>'+text(s.path.slice(6))+'</a>',num(s.first)+' – '+num(s.last),num(s.rows),bytes(s.bytes)]));
+   $('parts').innerHTML=table(['Download','Slots','Projections','Transfer'],parts.map(s=>[partLink(s.path),num(s.first)+' – '+num(s.last),num(s.rows),bytes(s.bytes)]));
   };
   $('volume').onchange();
  }
@@ -67,7 +91,7 @@ function setup(data){
 }
 function launch(){
  if(worker)worker.terminate();
- worker=new Worker('worker.js');
+ worker=new Worker('worker.js?v=1.0.0');
  worker.onmessage=({data})=>{
   if(data.kind==='ready'){
    if(!info)setup(data);else if(job)worker.postMessage(job);
@@ -259,7 +283,7 @@ function renderRecord({group,id,source}){
  const dirs=r.winds;
  let html='<div class="line"><h2>'+polyID(r)+' &nbsp; ('+r.h+', '+r.j+')</h2><div class="tools"><button class="plain" id="permalink">Copy record link</button><button class="plain" id="json">Export JSON ↓</button></div></div>';
  html+='<p>'+group.length+' realizable projection'+(group.length===1?'':'s')+' · '+group.filter(x=>x.flat).length+' flat · '+num(allSets.length)+' exact signature'+(allSets.length===1?'':'s')+'</p>'+rowsTable(group,group.indexOf(r));
- html+='<div class="line sel"><h3>'+rowID(r)+' &nbsp; · &nbsp; '+F(r)+'</h3><div class="tools"><button class="plain" id="geojson">Copy geometry as JSON</button>'+(source?'<a href="'+text(relative(source))+'" download>Source TSV.gz ↓</a>':'')+'</div></div>'+fan(r);
+ html+='<div class="line sel"><h3>'+rowID(r)+' &nbsp; · &nbsp; '+F(r)+'</h3><div class="tools"><button class="plain" id="geojson">Copy geometry as JSON</button>'+(source?partLink(source,'Source TSV ↓'):'')+'</div></div>'+fan(r);
  html+='<h3>K3 directions of q'+r.q+'</h3>';
  html+=dirs.length?table(['Primitive covector','Coexisting projections sharing this direction'],dirs.map(w=>[wind(w),group.filter(b=>b!==r&&b.winds.some(u=>sigKey(u)===sigKey(w))&&r.sets.some(qs=>qs.includes(b.q))).map(b=>link(b)).join(' &nbsp; ')||'None'])):'<p>This base has no pair of opposite rays.</p>';
  html+='<h3 id="exact">Exact signatures on '+polyID(r)+'</h3><p class="hint">'+(r.empty?'The empty set occurs.':'Every phase has at least one projection.')+' '+(single(r)?'The singleton {q'+r.q+'} occurs.':'Every phase containing q'+r.q+' also contains a companion.')+' <a href="guide.html#phase">Conventions</a></p>';
@@ -315,6 +339,7 @@ const csvValue=v=>'"'+String(v==null?'':typeof v==='object'?JSON.stringify(v):v)
 $('csv').onclick=()=>download(mode+'.csv',exportRows.map(row=>row.map(csvValue).join(',')).join('\r\n')+'\r\n','text/csv');
 document.addEventListener('click',e=>{
  const b=e.target.closest('button,a');if(!b||!info)return;
+ if(b.dataset.source){downloadPart(b);return}
  if(b.dataset.mode){updateMode(b.dataset.mode);query()}
  if(b.dataset.f){form.elements.f.value=b.dataset.f;updateMode('rows');query()}
  if(b.dataset.id&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();openId(b.dataset.id,b.dataset.members)}
