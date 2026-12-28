@@ -145,7 +145,8 @@ function fail(message){
  job=null;$('progress').textContent='';$('detail').replaceChildren();notify(message);
 }
 function run(req){
- const restart=!!job;job=req;resetContent();closeProof();selected=null;record=[];current=null;ksTicket++;
+ const restart=!!job;job=req;resetContent();closeRecord();selected=null;record=[];current=null;
+ document.body.classList.toggle('one-record',!!req.id);
  $('record').hidden=!req.id;$('search').hidden=!!req.id;
  if(!demo&&!req.id&&!certificateFilter(req.a)&&(req.exact||req.mode==='census'&&!fastCensus(req.a))){
   const meta=directKS(req.mode,req.a)||extraFilter(req.a);
@@ -196,7 +197,7 @@ function restore(){
  const s=par.get('id');$('id').value=s||'';
  if(s){
   const id=parseId(s);
-  if(!id){$('record').hidden=true;$('search').hidden=false;return notify(demo?'Use EX01 or EX01_q2.':'Use P{h11}_K{slot}_q{q}.')}
+  if(!id){closeRecord();$('record').hidden=true;$('search').hidden=false;return notify(demo?'Use EX01 or EX01_q2.':'Use P{h11}_K{slot}_q{q}.')}
   run({id,a:id.h?{h:id.h}:{}});return;
  }
  if(!form.checkValidity())return notify('Check the filter values, then run the search.');
@@ -234,18 +235,22 @@ const baseLabel=r=>r.smooth?'Smooth':'Singular';
 const alg=r=>r.algebra===null?'—':r.algebra==='0'?'None':text(r.algebra).replace(/([A-G])(\d+)/g,'$1<sub>$2</sub>').replace(/\^(\d+)/g,'<sup>$1</sup>').replaceAll('+',' ⊕ ');
 const mw=r=>[(r.rank?'ℤ'+(r.rank>1?'<sup>'+r.rank+'</sup>':''):''),...r.torsion.map(n=>'ℤ/'+text(n))].filter(Boolean).join(' ⊕ ')||'0';
 const wind=w=>'<span class="winds">('+w.join(', ')+')</span>';
-const rowsTable=(data,active=-1,geom=[])=>table(['Projection',hodge,'Fiber',...(geom.some(x=>x)?['Vertices','Realizable','Certificate']:[]),'Flatness','Section','Base','Rays','MW','Nonabelian','K3 dirs.','Reduced sets'],data.map((r,i)=>[link(r),r.h+', '+r.j,F(r),...(geom[i]?[geom[i].v,geom[i].nr,proofLink(geom[i])]:[]),cond(r),sectionOf(r),baseLabel(r),r.rays,mw(r),alg(r),r.winds.length,num(r.sets.length)]),active);
+const rowsTable=(data,active=-1,geom=[])=>table(['Projection',hodge,'Fiber',...(geom.some(x=>x)?['Vertices','Realizable','Certificate']:[]),'Flatness','Section','Base','Rays','MW','Nonabelian','K3 dirs.','Reduced sets'],data.map((r,i)=>[link(r),r.h+', '+r.j,F(r),...(geom[i]?[geom[i].v,geom[i].nr,proofLink(geom[i],r.q)]:[]),cond(r),sectionOf(r),baseLabel(r),r.rays,mw(r),alg(r),r.winds.length,num(r.sets.length)]),active);
 function pairUrl(r,b){
  const p=new URLSearchParams(location.search);
- p.delete('members');p.set('id',polyID(r));p.set('contains',[r.q,b.q].join(','));return '?'+p;
+ p.delete('members');p.delete('proof');p.delete('decision');p.set('id',polyID(r));p.set('contains',[r.q,b.q].join(','));return '?'+p;
 }
-function proofLink(z){
+function proofLink(z,q){
  if(!z?.proof)return '—';
  const p=userParams();p.set('id',polyID(z));
  for(const key of ['members','contains','proof'])p.delete(key);
- p.set('decision',z.proof.first);
+ if(p.has('method')&&!['SAT','SAT_EXACT_FRST'].includes(p.get('method')))p.set('decision',z.proof.first);
+ else{
+  p.delete('decision');p.set('proof',1);
+  if(q!==undefined&&!p.has('method'))p.set('id',polyID(z)+'_q'+q);
+ }
  const selected=p.has('method'),n=selected?z.proof.count:z.proof.decisions;
- return '<a href="?'+text(p)+'#certificate" title="'+text(z.proof.method)+'">'+num(n)+(selected?' of '+num(z.proof.decisions):' decisions')+' ↗</a>';
+ return '<a href="?'+text(p)+'#certificate" title="'+(selected?text(z.proof.method):'Decisions for this polytope')+'">'+num(n)+(selected?' of '+num(z.proof.decisions):' decisions')+' ↗</a>';
 }
 function ksLink(z,q){
  const id=polyID(z)+(q===undefined?'':'_q'+q);
@@ -266,12 +271,12 @@ function ksTable(rows){
   'Vertices','Facets','Points','Dual points','Candidates','Realizable','Flat','Non-flat'];
  const body=rows.map(({meta:z,q,code,matches,r})=>[ksLink(z,poly?undefined:q),z.h+', '+z.j,
   ...(poly?[matches,q===undefined?'—':ksLink(z,q).replace('>'+polyID(z)+'_q','>q')]:[]),
-  code===undefined?'—':F((code&15)+1),verdict(code),...(showProof?[proofLink(z)]:[]),...(showMaps?[r?sectionOf(r):'—',r?mw(r):'—',r?alg(r):'—',r?r.winds.length:'—']:[]),z.v,z.facets,z.points,z.dual,z.nc,z.nr,z.nflat,z.nr-z.nflat]);
+  code===undefined?'—':F((code&15)+1),verdict(code),...(showProof?[proofLink(z,poly?undefined:q)]:[]),...(showMaps?[r?sectionOf(r):'—',r?mw(r):'—',r?alg(r):'—',r?r.winds.length:'—']:[]),z.v,z.facets,z.points,z.dual,z.nc,z.nr,z.nflat,z.nr-z.nflat]);
  const raw=rows.map(({meta:z,q,code,matches,r})=>({id:polyID(z)+(poly?'':'_q'+q),h11:z.h,h21:z.j,...(poly?{matching_candidates:matches,first_q:q}:{q}),
   [poly?'first_F':'F']:code===undefined?null:(code&15)+1,[poly?'first_outcome':'outcome']:code===undefined?null:['excluded','flat','dual_edge','singular_base','both'][code>>4],...ksColumns(z),...(showMaps?{projection:r?toJSON(r):null}:{})}));
  exportRows=[Object.keys(raw[0]),...raw.map(r=>Object.values(r))];
  return table(head,body)+'<p class="hint">'+(poly?'Matches counts the labels passing the filters. The first match is shown. ':'')+
-  'The last four counts refer to the whole polytope. '+(showProof?'The certificate link opens the first matching decision. ':'')+
+  'The last four counts refer to the whole polytope. '+(showProof?'Open a certificate to inspect its target sets. ':'')+
   'Select an ID for coordinates and all labels.</p>';
 }
 function searchPager(hits,more){
@@ -362,7 +367,7 @@ function fan(r){
   return ['<button class="plain ray" data-v="'+i+'"><i>v</i><sub>'+idx+'</sub></button>','('+x+', '+y+')',d>1?'<strong class="nonflat">'+d+'</strong>':d];
  });
  const svg='<svg role="img" viewBox="0 0 300 300" aria-label="Base fan in integral lattice coordinates">'+cones+axes+arrows+heads+labels+'<circle cx="150" cy="150" r="3" fill="#172f47"/></svg>';
- return '<div class="geom"><div><h3>Projection matrix</h3><div class="formula">'+matrix(r)+'</div><div class="tools"><button class="plain" id="copyM">Copy matrix</button><button class="plain" id="tex">Copy LaTeX</button></div><p class="hint">The fiber plane is the kernel of this matrix.</p><p><a href="#ks-more" id="ks-jump">Candidate decisions ↑</a></p></div><div><h3>Base fan · '+surface(r)+'</h3>'+svg+'<div class="hint" id="rayinfo">Grid spacing '+step+(r.smooth?'':' · Shading marks a singular cone')+'</div></div><div><h3>Primitive rays</h3>'+table(['Ray','Coordinates','det with next'],rows)+'<button class="plain" id="copyR">Copy rays</button>'+(r.smooth?'<p class="hint">Cyclic self-intersections<br>'+text(derived(r).self_intersections.join(', '))+'</p>':'')+'</div></div>';
+ return '<div class="geom"><div><h3>Projection matrix</h3><div class="formula">'+matrix(r)+'</div><div class="tools"><button class="plain" id="copyM">Copy matrix</button><button class="plain" id="tex">Copy LaTeX</button></div><p class="hint">The fiber plane is the kernel of this matrix.</p></div><div><h3>Base fan · '+surface(r)+'</h3>'+svg+'<div class="hint" id="rayinfo">Grid spacing '+step+(r.smooth?'':' · Shading marks a singular cone')+'</div></div><div><h3>Primitive rays</h3>'+table(['Ray','Coordinates','det with next'],rows)+'<button class="plain" id="copyR">Copy rays</button>'+(r.smooth?'<p class="hint">Cyclic self-intersections<br>'+text(derived(r).self_intersections.join(', '))+'</p>':'')+'</div></div>';
 }
 function incidence(){
  const input=$('q-list'),raw=input.value.trim();
@@ -394,103 +399,6 @@ function incidence(){
  }
  draw();
 }
-let ksWorker,ksTicket=0,ksRegistry;
-async function showKS(id,sole=false){
- const ticket=++ksTicket,key=polytope(id.h,id.slot);
- if(sole){
-  $('detail').innerHTML='<div class="line"><h2>'+key+'</h2><div class="tools"><button class="plain" id="permalink">Copy record link</button></div></div><div id="ks-info">Opening the KS record…</div>';
-  $('record').scrollIntoView({block:'start'});
- }
- const panel=$('ks-info');
- function problem(e){
-  if(ticket!==ksTicket)return;
-  panel.innerHTML='<p role="alert">'+text(e.message)+' <button class="plain">Try again</button></p>';
-  panel.querySelector('button').onclick=()=>showKS(id,sole);
- }
- try{
-  if(!ksRegistry)ksRegistry=await loadKSIndex();
-  if(ticket!==ksTicket)return;
-  const group=ksRegistry.byH.get(id.h),cert=ksRegistry.certs.get(key);
-  const i=group?.geometry.findIndex(({row:[h,k,n]})=>k<=id.slot&&id.slot<k+n)??-1;
-  if(i<0){panel.textContent='No polytope at this slot. Check the Hodge number and slot.';return}
-  if(cert&&!proofState)mountProof(cert,{id:key});
-  const fetchDetails=()=>{
-   if(ticket!==ksTicket)return;
-   panel.textContent='Reading vertices and candidate labels…';
-   if(!ksWorker)ksWorker=new Worker('ks-worker.js?v=1.3');
-   ksWorker.onerror=()=>{
-    ksWorker.terminate();ksWorker=null;problem(Error('The KS reader could not start.'));
-   };
-   ksWorker.onmessage=({data})=>{
-    if(ticket!==ksTicket||data.ticket!==ticket)return;
-    if(data.error){problem(Error(data.error));return}
-    const r=data.record,focus=r.candidates.find(c=>c.q===id.q);
-    let note='';
-    if(id.q!==undefined&&!focus)note='<p role="alert">There is no q'+id.q+' on this polytope.</p>';
-    else if(focus&&!focus.realizable)note='<p class="scope-note"><strong>q'+id.q+' · '+F(focus.F)+'</strong> has no compatible FRST. Flatness is inapplicable.</p>';
-    else if(!r.candidate_count)note='<p class="scope-note">No reflexive fiber polygon occurs in the candidate list.</p>';
-    else if(!r.realizable_count)note='<p class="scope-note">No candidate admits a compatible FRST.</p>';
-    const z={h:r.h11,slot:r.slot};
-    panel.innerHTML=note+'<div class="line"><h3>Polytope and candidates</h3><button class="plain" id="save-ks">Export KS record ↓</button></div>'+
-     '<p>('+r.h11+', '+r.h21+') · '+r.n_vertices+' vertices · '+r.n_facets+' facets · '+r.n_points+' lattice points · '+r.n_dual_points+' dual points</p>'+
-     '<details><summary>Vertex coordinates · source row '+num(r.source_row)+'</summary>'+table(['Vertex','x₁','x₂','x₃','x₄'],r.vertices.map((v,k)=>[k,...v]))+'</details>'+
-     '<p>'+r.candidate_count+' candidates · '+r.realizable_count+' realizable · '+r.flat_count+' flat</p>'+
-     (r.candidates.length?table(['Candidate','Fiber','FRST realization','Flatness / obstruction'],r.candidates.map(c=>[
-       ksLink(z,c.q),F(c.F),c.realizable?'Realizable':'Excluded',c.realizable?verdict((['none','dual_edge','singular_base','both'].indexOf(c.obstruction)+1)*16):'—'
-     ]),id.q??-1):'')+'<p class="hint"><a href="volumes.html?id='+key+'">Source files and adjacent KS slots →</a></p>';
-    $('save-ks').onclick=()=>saveFile(key+'-ks.json',JSON.stringify(r,null,2));
-   };
-   ksWorker.postMessage({ticket,geometry:group.geometry[i],candidates:group.candidates[i],slot:id.slot});
-  };
-  if(sole)fetchDetails();
-  else{
-   const more=$('ks-more');more.ontoggle=()=>{if(more.open){more.ontoggle=null;fetchDetails()}};
-   if(more.open)fetchDetails();
-   if(cert)$('proof-jump').hidden=false;
-  }
- }catch(e){problem(e)}
-}
-function renderRecord({group,id,source}){
- record=group;
- const params=new URLSearchParams(location.search),focus=params.has('members')?params.get('members'):params.get('contains');
- const r=selected=group.find(a=>a.q===id.q)||group.find(a=>String(a.q)===(focus||'').split(',')[0])||group[0];
- allSets=signatures(group);
- const dirs=r.winds;
- let html='<div class="line"><h2>'+polyID(r)+' &nbsp; ('+r.h+', '+r.j+')</h2><div class="tools">'+(demo?'':'<a id="proof-jump" hidden href="#certificate">Certificate ↓</a>')+'<button class="plain" id="permalink">Copy record link</button><button class="plain" id="json">Export JSON ↓</button></div></div>';
- html+='<p>'+group.length+' realizable projection'+(group.length===1?'':'s')+' · '+group.filter(x=>x.flat).length+' flat · '+num(allSets.length)+' exact reduced signature'+(allSets.length===1?'':'s')+'</p>'+rowsTable(group,group.indexOf(r));
- if(!demo)html+='<details id="ks-more"'+(id.q===undefined&&focus===null?' open':'')+'><summary>Vertices and all candidate decisions</summary><div id="ks-info">Reading the KS index…</div></details>';
- html+='<div class="line sel"><h3>'+rowID(r)+' &nbsp; · &nbsp; '+F(r)+'</h3><div class="tools"><button class="plain" id="geojson">Copy geometry as JSON</button>'+(source?'<a href="'+viewPart(source)+'&amp;column=Projection+ID&amp;find='+polyID(r)+'_q">View source</a>'+partLink(source,'Source TSV ↓'):'')+'</div></div>'+facts(r)+fan(r);
- html+=comparisonForm(group,r)+'<h3>K3 directions of q'+r.q+'</h3>';
- html+=dirs.length?table(['Primitive covector','Common CY companions with this direction'],dirs.map(w=>[wind(w),group.filter(b=>b!==r&&b.winds.some(u=>sigKey(u)===sigKey(w))&&pairCode(r,b)<4).map(b=>link(b)).join(' &nbsp; ')||'None'])):'<p>This base has no pair of opposite rays.</p>';
- html+='<h3 id="exact">Exact signatures · reduced FRST · '+polyID(r)+'</h3><p class="hint">'+(r.empty?'The empty set occurs.':'Every reduced phase has at least one projection.')+' '+(single(r)?'The singleton {q'+r.q+'} occurs.':'Every reduced phase containing q'+r.q+' also contains a companion.')+' <a href="guide.html#phase">Conventions</a></p>';
- if(polyID(r)==='P13_K24217')html+='<p class="scope-note">For the five labels {q2, q5, q7, q9, q10}, the reduced signature is exact. On the common hypersurface q3 and q4 are forced as well. The corresponding set on X has seven members.</p>';
-  html+='<form class="tools" id="q-form"><label for="q-match">Show sets</label><select id="q-match"><option value="contains">Containing</option><option value="exact">Equal to</option></select><input id="q-list" aria-label="Projection labels" placeholder="e.g. q0, q2"><button class="outline">Apply</button><button class="plain" type="button" id="q-reset">Show all</button></form><div id="incidence"></div>';
- $('detail').innerHTML=html;
- if(!demo)showKS(id);
-  setupCompare(group,r);
- $('q-list').value=focus?focus.split(',').map(q=>'q'+q).join(', '):'';
- $('q-match').value=params.has('members')?'exact':'contains';
- function update(){
-  incidence();
-  const url=new URL(location.href);url.searchParams.delete('members');url.searchParams.delete('contains');
-  const q=$('q-list').value.trim().replace(/[qQ]/g,'').split(/[,\s]+/).join(',');
-  if(q||$('q-match').value==='exact')url.searchParams.set($('q-match').value==='exact'?'members':'contains',q);
-  history.replaceState(null,'',url);
- }
- $('q-form').onsubmit=e=>{e.preventDefault();update()};
- $('q-reset').onclick=()=>{$('q-list').value='';$('q-match').value='contains';update()};
- incidence();
- $('detail').querySelectorAll('[data-v]').forEach(el=>{
-  const i=+el.dataset.v;
-  function mark(){
-   $('detail').querySelectorAll('[data-v]').forEach(v=>v.classList.toggle('picked',+v.dataset.v===i));
-   $('rayinfo').textContent='v'+(i+1)+' = ('+r.fan[i].join(', ')+') · det with next = '+det(r.fan[i],r.fan[(i+1)%r.rays]);
-  }
-  el.onfocus=el.onmouseenter=el.onclick=mark;
- });
- $('record').scrollIntoView({block:'start'});
- if(focus!==null)$(params.has('contains')&&focus.split(',').length===2&&$('compare')?'compare':'exact').scrollIntoView({block:'start'});
-}
 function download(name,body,type){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type}));
  a.download=(demo?'SYNTHETIC-':'')+name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
@@ -513,6 +421,10 @@ $('lookup').onsubmit=e=>{e.preventDefault();openId($('id').value.trim())};
 $('prev').onclick=()=>{query(Math.max(0,page-1));$('results').scrollIntoView()};
 $('next').onclick=()=>{query(page+1);$('results').scrollIntoView()};
 $('count').onclick=()=>run({mode,a:criteria(),offset:page*size,limit:size,exact:true});
+$('lookup-more').onclick=()=>{
+ const p=userParams();for(const k of ['id','members','contains','proof','decision'])p.delete(k);
+ go(p);$('id').focus();$('lookup').scrollIntoView({block:'center'});
+};
 $('back').onclick=()=>{const p=new URLSearchParams(location.search);for(const k of ['id','members','contains','proof','decision'])p.delete(k);go(p);$('results').scrollIntoView({block:'start'})};
 const csvValue=v=>'"'+String(v==null?'':typeof v==='object'?JSON.stringify(v):v).replaceAll('"','""')+'"';
 $('csv').onclick=()=>download(mode+'.csv',exportRows.map(row=>row.map(csvValue).join(',')).join('\r\n')+'\r\n','text/csv');
@@ -531,7 +443,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.f){form.elements.f.value=b.dataset.f;updateMode('rows');query()}
  if(b.dataset.id&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();openId(b.dataset.id,b.dataset.members)}
  if(b.id==='clear')reset();
- if(b.id==='ks-jump'&&$('ks-more'))$('ks-more').open=true;
+ if(b.id==='copy-id')copy(b,detailState.name);
  if(b.id==='cancel'){job=null;launch();$('progress').textContent='Search stopped. Narrow the filters or search again.'}
  if(['share','permalink'].includes(b.id))copy(b,location.href);
  if(!selected)return;
@@ -549,15 +461,6 @@ const surface=r=>{
  const n=derived(r).base_surface;
  return n==='P2'?'ℙ²':n?'𝔽<sub>'+n.slice(1)+'</sub>':baseLabel(r);
 };
-function facts(r){
- const d=derived(r),data=[
-  ['Rational section',d.section===null?'—':yes(d.section)],['Index',r.degree??'—'],
-  ['Flatness',causeNames[r.reason]||cond(r)],['MW rank',r.rank],['Nonabelian rank',d.nonabelian_rank??'—']
- ];
- if(d.T_standard!==null)data.push(['T / V / H',d.T_standard+' / '+d.V_standard+' / '+d.H_gravitational]);
- return '<dl class="facts">'+data.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'+
- (d.T_standard!==null?'<p class="hint">Standard 6D supergravity count. H follows from the gravitational anomaly assuming no extra sectors. <a href="guide.html#physics">Assumptions</a></p>':'');
-}
 function allPairs(){
  return record.flatMap((r,i)=>record.slice(i+1).map(b=>({q_i:r.q,q_j:b.q,...pairData(r,b)})));
 }
@@ -590,7 +493,7 @@ function compare(r,b){
   ['Section / index',sectionOf(r),sectionOf(b)],['Mordell–Weil',mw(r),mw(b)],['Nonabelian algebra',alg(r),alg(b)],
   ['Standard T / V / H',...[r,b].map(v=>{const d=derived(v);return d.T_standard===null?'—':[d.T_standard,d.V_standard,d.H_gravitational].join(' / ')})]]);
  if(a.paper_lifts)html+='<p class="scope-note">The four simple factors have level one on the shared string, and the abelian level is 3/2. The difference b<sub>B₃</sub> − b<sub>D₄</sub> is 2Q₃ for q3 and zero for q5. <a href="paper.html#lifts">Compare the divisor classes →</a></p>';
- $('comparison').innerHTML=html+'<p class="hint"><a href="guide.html#phase">Definitions</a> &nbsp; · &nbsp; <a href="'+text(pairUrl(r,b))+'">Link to this pair</a> &nbsp; · &nbsp; <a href="#exact">Reduced signatures ↓</a></p>';
+ $('comparison').innerHTML=html+'<p class="hint"><a href="guide.html#phase">Definitions</a> &nbsp; · &nbsp; <a href="'+text(pairUrl(r,b))+'">Link to this pair</a> &nbsp; · &nbsp; <a href="#exact" data-section="exact">Reduced signatures</a></p>';
 }
 function setupCompare(group,r){
  if(group.length<2)return;

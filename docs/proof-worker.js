@@ -90,7 +90,7 @@ async function open(block){
  const {meta,sat,m,names,totals}=state;
  postMessage({type:'opened',meta,sat,m,names,totals,bytes:size});
 }
-function select({kind,label,route,page=0,wanted=null,step=12}){
+function select({kind,label,route,page=0,wanted=null,step=12,prefer=false}){
  const s=state,q=label===''?-1:Number(label),hits=[];
  const permitted=s.names.map((n,j)=>(route===''||+route===j)&&(!kind||n.startsWith(kind+'_')));
  for(let i=0;i<s.m;i++){
@@ -99,6 +99,11 @@ function select({kind,label,route,page=0,wanted=null,step=12}){
   hits.push(i);
  }
  let focus=wanted===null?-1:hits.findIndex(i=>s.index[i]===wanted);
+ if(prefer&&wanted===null&&!page){
+  // Empty target 0 often has only a digest. Prefer a stored nonempty witness.
+  const j=hits.findIndex(i=>s.names[s.status[i]].startsWith('SAT_')&&s.bytes[s.begin[i]+String(s.index[i]).length+3]!==93);
+  if(j!==-1)focus=j;
+ }
  if(focus!==-1)page=Math.floor(focus/step);
  page=Math.max(0,Math.min(page,Math.ceil(hits.length/step)-1));
  const rows=hits.slice(page*step,page*step+step).map(i=>({
@@ -109,6 +114,7 @@ function show({i,page=0,step=48000}){
  const s=state;
  if(!Number.isInteger(i)||i<0||i>=s.m)fail('Unknown decision.');
  const count=s.stop[i]-s.begin[i];
+ if(s.names[s.status[i]].startsWith('SAT_'))step=Math.max(step,1024*1024);
  page=Math.max(0,Math.min(page,Math.ceil(count/step)-1));
  const start=s.begin[i]+page*step;
  const body=decoder.decode(s.bytes.subarray(start,Math.min(start+step,s.stop[i])));

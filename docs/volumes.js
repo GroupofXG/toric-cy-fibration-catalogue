@@ -108,7 +108,7 @@ function drawRecord(r,list){
   '<div><div class="line"><h3>Candidate projections</h3>'+certLink+'</div>'+
   '<p class="ks-count">'+fmt(r.candidate_count)+' candidates · '+fmt(r.realizable_count)+' realizable · '+fmt(r.flat_count)+' flat</p>'+
   '<div id="candidates"></div>'+
-  (r.realizable_count?'<p><a href="./?id='+r.id+'">Projection matrices, fans and coexistence →</a></p>':'')+
+  '<p><a href="./?id='+r.id+(q===null||bad?'':'_q'+q)+'">Open full record →</a></p>'+
   '</div></div>';
  $('ks-save').onclick=()=>saveFile(r.id+'.json',JSON.stringify(r,null,2));
  $('copy-v').onclick=async e=>{
@@ -199,8 +199,9 @@ function fillCandidates(r,focus){
   const rows=items.slice(page*step,(page+1)*step).map(t=>[
    '<a data-ks href="'+ksLink(r.h11,r.slot,t.q)+'" '+(t.q===focus?'aria-current="true"':'')+'>q'+t.q+'</a>',F(t.F),
    t.realizable?'<a href="./?id='+r.id+'_q'+t.q+'">Yes · open →</a>':'No',
-   t.flat===null?'<span class="muted">Inapplicable</span>':t.flat?'<span class="flat">Flat</span>':'<span class="nonflat">Non-flat</span> · '+reasonNames[t.obstruction]]);
-  $('label-page').innerHTML=(rows.length?table(['Label','Fiber','FRST','Flatness / obstruction'],rows,'label-table'):'<p>No matching labels.</p>')+pager(page,items.length,step,'cand');
+   t.flat===null?'<span class="muted">Inapplicable</span>':t.flat?'<span class="flat">Flat</span>':'<span class="nonflat">Non-flat</span> · '+reasonNames[t.obstruction],
+   '<a href="./?id='+r.id+'_q'+t.q+'#certificate">FRST evidence</a>']);
+  $('label-page').innerHTML=(rows.length?table(['Label','Fiber','FRST','Flatness / obstruction','Evidence'],rows,'label-table'):'<p>No matching labels.</p>')+pager(page,items.length,step,'cand');
   wirePager('cand',draw);
  }
  if($('show-labels'))$('show-labels').onchange=()=>draw(0);
@@ -224,7 +225,7 @@ function listCertificates(params){
   page=Math.max(0,Math.min(page,Math.ceil(entries.length/step)-1));
   updateLocation({series,h,filter:find,volume:file,page:page?page+1:null});
   const rows=entries.slice(page*step,(page+1)*step).map(({row:r,file:name})=>[
-   '<a href="?id='+polytope(r[0],r[1])+'&amp;proof=1#certificate">'+polytope(r[0],r[1])+' →</a>',r[2],fmt(r[3]),fmt(r[4]),displaySize(r[6]),name.replace('certificates-','').replace('.zip','')]);
+   '<a href="./?id='+polytope(r[0],r[1])+'&amp;proof=1#certificate">'+polytope(r[0],r[1])+' →</a>',r[2],fmt(r[3]),fmt(r[4]),displaySize(r[6]),name.replace('certificates-','').replace('.zip','')]);
   $('cert-list').innerHTML='<div class="line"><p class="hint">'+fmt(entries.length)+' of 9,620 records'+(file?' · '+file:'')+'</p>'+pager(page,entries.length,step,'cert')+'</div>'+
    (rows.length?table(['Polytope','Series','Candidates','Decisions','Compressed','Volume'],rows):'<p>No matching records.</p>');
   wirePager('cert',draw);

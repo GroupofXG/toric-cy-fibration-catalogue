@@ -35,6 +35,14 @@ The original ZIPs are the archival copies. The separate `data/ks-reader-v1.1.0` 
 git clone --single-branch --branch main https://github.com/GroupofXG/toric-cy-fibration-catalogue.git
 ```
 
+## Inspect a single record
+
+Choose **FRST evidence** for the selected label. The viewer distinguishes target-set decisions, archived witnesses and fresh browser reconstructions. See the [verification conventions and size limits](https://groupofxg.github.io/toric-cy-fibration-catalogue/guide.html#evidence).
+
+- [P6_K3842_q0](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P6_K3842_q0#certificate) opens the stored heights and 25 maximal cones for decision 1.
+- [P7_K5_q1](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P7_K5_q1#certificate) shows the forced edge segment that obstructs the projection.
+- [P13_K4658_q5](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P13_K4658_q5#certificate) constructs and checks a compatible reduced FRST in the browser. The downloadable witness labels its origin and stores the heights as decimal strings. A failed construction does not change the published result.
+
 ## Find a record
 
 Open [P13_K4658_q5](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P13_K4658_q5) to inspect the projection matrix, primitive base rays, Jacobian data and K3 directions. Drop the suffix to see [the whole polytope](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P13_K4658). Each exact signature lists all labels compatible with one reduced FRST. Several phases can have the same signature.

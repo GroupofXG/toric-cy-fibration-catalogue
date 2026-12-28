@@ -23,6 +23,7 @@ jobs:
           python3 -B examples/verify.py
           node tests/check.js
           node tests/network.js
+          node tests/witness.js
           python3 -B -m unittest discover -s tests
       - name: Verify and extract the published catalogue
         run: |
