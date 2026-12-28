@@ -4,7 +4,7 @@ const fields='h11 slot h21 q F flat n_rays smooth_base MW_rank torsion gauge_alg
 const keys='h slot j q f flat rays smooth rank torsion algebra winds sets empty matrix fan'.split(' ');
 const polyID=r=>demo?'EX'+String(r.slot).padStart(2,'0'):'P'+r.h+'_K'+r.slot;
 const rowID=r=>polyID(r)+'_q'+r.q;
-const toJSON=r=>Object.fromEntries(fields.map((k,i)=>[k,r[keys[i]]]));
+const toJSON=r=>({...Object.fromEntries(fields.map((k,i)=>[k,r[keys[i]]])),...derived(r)});
 const showQ=qs=>qs.length?qs.map(q=>'q'+q).join(', '):'∅';
 const sigKey=qs=>qs.join(',');
 function parseRow(line){
@@ -62,6 +62,9 @@ const multi=r=>r.sets.some(s=>s.length>1);
 function match(r,a){
  for(const k of ['h','j','f','flat','smooth','rays','rank'])
   if(a[k]!==undefined && r[k]!==Number(a[k]))return false;
+ if(a.section && Number(r.degree===1)!==+a.section)return false;
+ if(a.degree && r.degree!==+a.degree)return false;
+ if(a.reason && r.reason!==+a.reason)return false;
  if(a.tor && (r.torsion.join(',')||'0')!==a.tor)return false;
  if(a.nk && r.winds.length<+a.nk)return false;
  if(a.size && !r.sets.some(qs=>qs.length>=+a.size))return false;
@@ -91,20 +94,23 @@ function* matches(group,mode,a){
  for(const r of group){
   if(!match(r,a))continue;
   if(mode!=='pairs'){yield {r};continue}
-  if(!multi(r))continue;
+  if(a.elliptic && !(r.flat&&r.degree===1))continue;
   for(const b of group){
    if(r.q===b.q || (a.other && +a.other!==b.f) || (a.both && +a.both!==b.flat))continue;
    const key=[Math.min(r.q,b.q),Math.max(r.q,b.q)].join('-');
    if(seen.has(key))continue;
    const phases=r.sets.filter(qs=>qs.includes(b.q)&&(!a.size||qs.length>=+a.size));
-   if(!phases.length)continue;
+   const status=pairCode(r,b);
+   if(status>({reduced:0,full:1,cy:3}[a.space]??3))continue;
+   if(a.size&&!phases.length)continue;
+   if(a.elliptic&&!(b.flat&&b.degree===1))continue;
    const winds=shared([r,b]);
    if(a.k3 && +a.k3!==Number(winds.length>0))continue;
-   seen.add(key);yield {r,b,phases,winds};
+   seen.add(key);yield {r,b,phases,winds,status};
   }
  }
 }
-const fastCensus=a=>Object.keys(a).every(k=>['h','f','flat','smooth','solo'].includes(k));
+const fastCensus=a=>Object.keys(a).every(k=>['h','f','flat','smooth','solo','section','degree','reason'].includes(k));
 function relevant(s,a,mode){
  if(a.h&&+a.h!==s.h)return false;
  if(!s.ix)return true;
@@ -114,6 +120,70 @@ function relevant(s,a,mode){
  if(a.rays&&(+a.rays<lo||+a.rays>hi))return false;
  if(a.nk&&+a.nk>nk)return false;
  const need=mode==='sets'?fiberList(a):[a.f,a.other].filter(Boolean);
- if(Math.max(mode==='pairs'?2:0,+a.length||0,+a.size||0,need.length)>mx)return false;
+ if(mode==='pairs'&&a.space!=='reduced'){
+  if(+a.size>mx)return false;
+ }else if(Math.max(mode==='pairs'?2:0,+a.length||0,+a.size||0,need.length)>mx)return false;
  return need.every(f=>fs&(1<<(f-1)));
 }
+
+const causeNames=['Flat','Dual edge · smooth base','Singular base only','Singular base and dual edge'];
+const pairCode=(r,b)=>(r.pair?.[b.q]??(r.sets.some(qs=>qs.includes(b.q))?0:4))&7;
+function derived(r){
+ const self=r.smooth?r.fan.map((v,i,a)=>-det(a[(i+a.length-1)%a.length],a[(i+1)%a.length])):null;
+ const name=self?.length===3?'P2':self?.length===4?'F'+Math.max(...self.map(Math.abs)):null;
+ let nonabelian=null,vector=null,T=null,H=null;
+ if(r.flat&&r.algebra){
+  nonabelian=0;let V=r.rank;
+  if(r.algebra!=='0')for(const s of r.algebra.split('+')){
+   const hit=/^([A-G])(\d+)(?:\^(\d+))?$/.exec(s);
+   if(!hit){nonabelian=null;break}
+   const k=+hit[2],mult=+(hit[3]||1);
+   const dim=({A:k*(k+2),B:k*(2*k+1),C:k*(2*k+1),D:k*(2*k-1)})[hit[1]]??({E6:78,E7:133,E8:248,F4:52,G2:14})[hit[1]+k];
+   if(!dim){nonabelian=null;break}
+   nonabelian+=k*mult;V+=dim*mult;
+  }
+  if(r.degree===1 && r.smooth && nonabelian!==null && r.h===r.rays-3+r.rank+nonabelian+2){
+   T=r.rays-3;vector=V;H=273+V-29*T;
+  }
+ }
+ return {section:r.degree===undefined?null:r.degree===1,multisection_index:r.degree??null,
+  obstruction:['none','dual_edge','singular_base','both'][r.reason]??null,
+  base_surface:name,self_intersections:self,nonabelian_rank:nonabelian,
+  T_standard:T,V_standard:vector,H_gravitational:H};
+}
+function minor(a,i,j){
+ return a.filter((_,k)=>k!==i).map(r=>r.filter((_,k)=>k!==j));
+}
+function determinant(a){
+ if(a.length===1)return BigInt(a[0][0]);
+ return a[0].reduce((t,v,j)=>t+(j%2?-1n:1n)*BigInt(v)*determinant(minor(a,0,j)),0n);
+}
+function gcd(a,b){return b?gcd(b,a%b):(a<0n?-a:a)}
+function pairData(r,b){
+ const k=pairCode(r,b),a=[...r.matrix,...b.matrix],dim=determinant(a)===0n?1:0;
+ let h=0n;
+ if(dim)for(let i=0;i<4;i++)for(let j=0;j<4;j++)h=gcd(h,determinant(minor(a,i,j)));
+ const width=(r.pair?.[b.q]||0)>>3,dirs=shared([r,b]);
+ return {common_CY:k<4,full_FRST:k<2,reduced_FRST:k===0,kernel_intersection_dimension:dim,
+  h_ij:h?Number(h):null,shared_K3:dirs,polar_width:width||null,
+  K3_intersection:width&&dirs.length&&h?Number(h*BigInt(width)):null,
+  ruling_divisors:k<4?dirs.map(w=>({w,Q_i:ruling(r,w),Q_j:ruling(b,w)})):[],
+  paper_lifts:polyID(r)==='P13_K4658'&&[r.q,b.q].sort().join(',')==='3,5'?paperLifts:null};
+}
+
+// Pull back the toric point 0 under the base ruling specified by w.
+// Coefficients follow the stored cyclic order of the base rays.
+function ruling(r,w){
+ for(const [x,y] of r.fan){
+  const image=r.matrix[0].map((a,j)=>y*a-x*r.matrix[1][j]);
+  if(sigKey(image)===sigKey(w))return r.fan.map(([a,b])=>Math.max(0,y*a-x*b));
+ }
+ return null;
+}
+const paperLifts={
+ factors:['D4','B3','A1(H)','A1(I)'],levels:[1,1,1,1],abelian_level:'3/2',
+ basis:'[Z_i,Q_i] with Z_i the D4 section and Q_i the ruling fiber',
+ q3:{self_Z:-2,anomaly_coefficients:[[1,0],[1,2],[1,4],[1,4]]},
+ q5:{self_Z:0,anomaly_coefficients:[[1,0],[1,0],[1,4],[1,2]]}
+};
+const fastPairs=a=>Object.keys(a).every(k=>['h','f','flat','smooth','section','degree','reason','space','other','both','k3','elliptic'].includes(k));

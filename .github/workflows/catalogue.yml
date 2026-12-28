@@ -20,6 +20,7 @@ jobs:
           persist-credentials: false
       - name: Check readers
         run: |
+          python3 -B examples/verify.py
           node tests/check.js
           python3 -B -m unittest discover -s tests
       - name: Verify and extract the published catalogue
@@ -31,6 +32,18 @@ jobs:
           (cd archive && sha256sum --quiet -c SHA256SUMS)
       - name: Build compact search files
         run: python3 -u tools/build_pages.py archive public
+      - name: Install section, candidate and pair data
+        run: |
+          root='https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.1.0'
+          for name in supplement-v1.1.0.zip ks-manifest.json pair_counts.csv; do
+            curl --fail --location --silent --show-error --retry 5 --retry-all-errors --output "$name" "$root/$name"
+          done
+          echo '5311f9479c126fa88427544e6a806c300b721070cf9dc68626d3fc43fdbc55ee  supplement-v1.1.0.zip' | sha256sum -c -
+          echo 'd6fc7e14f74dcc33f9a5d5610ab057d0abf8cbbf726c6b7bd8af91cb01dfadaf  pair_counts.csv' | sha256sum -c -
+          echo '1e83287cca2336278e0c842cc52fa958c401f2faf8dd4d64744ec68f0444f4ec  ks-manifest.json' | sha256sum -c -
+          python3 -B tools/add_layers.py public .
+          python3 -B tools/layers.py archive supplement-v1.1.0.zip P13_K4658 > example.json
+          (cd public/data && sha256sum --quiet -c SHA256SUMS)
       - name: Compare every reconstructed TSV with the original
         run: |
           node tests/verify_web.js public 0 0 2 &

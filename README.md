@@ -1,38 +1,63 @@
 # Toric Calabi–Yau fibration catalogue
 
-[Search the catalogue](https://groupofxg.github.io/toric-cy-fibration-catalogue/) · [Field guide](https://groupofxg.github.io/toric-cy-fibration-catalogue/guide.html) · [Release v1.0.0](https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/tag/v1.0.0)
+[Search the catalogue](https://groupofxg.github.io/toric-cy-fibration-catalogue/) · [Field guide](https://groupofxg.github.io/toric-cy-fibration-catalogue/guide.html) · [Release v1.1.0](https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/tag/v1.1.0)
 
 The catalogue lists 151,207,909 realizable projections on 114,663,768 polytopes. Of these projections 89,022,029 are flat and 62,185,880 are non-flat. A realizable projection admits at least one compatible fine, regular, star triangulation for its prescribed base fan.
 
 ## Find a record
 
-Open [P13_K4658_q5](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P13_K4658_q5) to inspect the projection matrix, primitive base rays, Jacobian data and K3 directions. Drop the suffix to see [the whole polytope](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P13_K4658). Each exact signature lists all labels compatible with one phase. Several phases can have the same signature.
+Open [P13_K4658_q5](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P13_K4658_q5) to inspect the projection matrix, primitive base rays, Jacobian data and K3 directions. Drop the suffix to see [the whole polytope](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P13_K4658). Each exact signature lists all labels compatible with one reduced FRST. Several phases can have the same signature.
 
-- [Projections](https://groupofxg.github.io/toric-cy-fibration-catalogue/) filters by Hodge numbers, fiber type, flatness, base smoothness, Mordell–Weil group, gauge factor and K3 rulings.
-- [Exact signatures](https://groupofxg.github.io/toric-cy-fibration-catalogue/?view=sets) compares complete sets or searches for sets containing a selected combination. Repeat a polygon to require distinct embeddings of the same type.
-- [Coexisting pairs](https://groupofxg.github.io/toric-cy-fibration-catalogue/?view=pairs&k3=1) counts each unordered pair once. This link requires a shared K3 direction.
+- [Projections](https://groupofxg.github.io/toric-cy-fibration-catalogue/) filters by Hodge numbers, fiber type, flatness, base smoothness, section, multisection index, Mordell–Weil group, gauge factor and K3 rulings.
+- [Exact signatures](https://groupofxg.github.io/toric-cy-fibration-catalogue/?view=sets) uses **reduced FRST** and compares complete sets or searches for sets containing a selected combination. Repeat a polygon to require distinct embeddings of the same type.
+- [Coexisting pairs](https://groupofxg.github.io/toric-cy-fibration-catalogue/?view=pairs&k3=1) defaults to **Common CY** and counts each unordered pair once. This link requires a shared K3 direction.
 - [Fiber census](https://groupofxg.github.io/toric-cy-fibration-catalogue/?view=census) counts projections. Choose a fiber type to inspect individual records.
 
-## Data and code
+## Candidate decisions, geometry and coexistence
+
+[KS data and volume finder](https://groupofxg.github.io/toric-cy-fibration-catalogue/volumes.html) · [Paper results](https://groupofxg.github.io/toric-cy-fibration-catalogue/paper.html) · [Checksums](https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.1.0/SHA256SUMS.txt)
+
+The v1.1.0 extension covers all **473,800,776** polytopes, including 29,223 without a candidate. For each of **2,264,992,252** original candidates it gives the fiber type, the single-projection decision and the flatness obstruction when applicable. The geometry volumes store ordered vertices in N and a one-based source row. The certificate volumes cover the 9,620 reconciled polytopes. Some legacy exclusions retain only their branch status. See the [independent examples](examples/) for two small proofs.
+
+| Marked pairs | Common CY | Full FRST | Reduced FRST |
+| --- | ---: | ---: | ---: |
+| Genus one | 23,789,479 | 23,652,818 | 17,536,124 |
+| Both flat | 10,127,958 | 10,085,558 | 7,661,303 |
+| Both flat elliptic | 9,318,176 | 9,294,008 | 7,085,442 |
+
+[Compare q3 and q5](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P13_K4658_q5&contains=3,5) to see a pair which coexists on the hypersurface without a common ambient realization. Labelled exact signatures and the original forbidden sets refer to reduced FRST. The paper tables add the three-level comparison, a 560-triple lookup and the multiplicity-vector crosswalk. The pair summary file uses first_scope = 0 for reduced, 1 for full but not reduced, and 2 for CY only. Pick a threshold of 0, 1 or 2 and sum each row at most once. Endpoints a and b are unordered.
+
+```sh
+python tools/ks_data.py P7_K5_q1
+python tools/ks_data.py P36_K209429 --only certificates
+python tools/layers.py toric-cy-fibrations-v1.0.0.zip supplement-v1.1.0.zip P13_K4658
+python examples/verify.py
+```
+
+The first two commands use byte ranges and verify each compressed block. To read offline, download ks-manifest.json and the relevant unopened ZIPs into the same directory and use `--directory DIR`. Keep the original K slot and zero-based q. A rejected projection has null flatness. The two-volume join in the third command runs locally. In Python, `layers.records(core, supplement, h=13)` streams a whole Hodge block.
+
+Geometry in the release and examples is adapted from the [Kreuzer–Skarke list](https://huggingface.co/datasets/calabi-yau-data/polytopes-4d) ([hep-th/0002240](https://arxiv.org/abs/hep-th/0002240)), regrouped by h11 and encoded in indexed blocks. The adapted geometry is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+## Core data · v1.0.0
 
 | File | Contents |
 | --- | --- |
-| [Full ZIP, 2.11 GB](https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.0.0/toric-cy-fibrations-v1.0.0.zip) | 3,652 compressed TSV files, 14 CSV tables, manifest, checksums and an offline Python reader |
+| [Core ZIP, 2.11 GB](https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.0.0/toric-cy-fibrations-v1.0.0.zip) | 3,652 compressed TSV files, 14 CSV tables, manifest, checksums and an offline Python reader |
 | [Paper tables, 1.39 MB](https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.0.0/fibration-tables-v1.0.0.zip) | The same 14 summary tables and their conventions |
 | [SHA256SUMS.txt](https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.0.0/SHA256SUMS.txt) | SHA-256 digests for both archives |
 | [Download one file](https://groupofxg.github.io/toric-cy-fibration-catalogue/#data) | Individual CSV tables or a verified TSV selected by Hodge number and slot interval |
 
-The individual records cover polytopes with at least one realizable projection. The census tables include aggregate counts for the full KS sample. In v1.0.0 the corrected split-fiber calculation replaces 318 G2 factors by D4 on 288 F1 projections. The nonabelian column is available for flat maps. The [field guide](https://groupofxg.github.io/toric-cy-fibration-catalogue/guide.html#schema) gives the conventions for unavailable values, torsion and signatures.
+The core records cover polytopes with at least one realizable projection. The census tables include aggregate counts for the full KS sample. In v1.0.0 the corrected split-fiber calculation replaces 318 G2 factors by D4 on 288 F1 projections. The nonabelian column is available for flat maps. The [field guide](https://groupofxg.github.io/toric-cy-fibration-catalogue/guide.html#schema) gives the conventions for unavailable values, torsion and signatures.
 
 ### Query from Python
 
-The [reader](tools/catalogue.py) uses Python 3.10 or later and the standard library. From this repository, use the live manifest to retrieve a single record.
+The v1.0.0 [reader](tools/catalogue.py) uses Python 3.10 or later and the standard library. From this repository, use the live manifest to retrieve a single record.
 
 ```sh
 python tools/catalogue.py https://groupofxg.github.io/toric-cy-fibration-catalogue/data/manifest.json --id P13_K4658_q5
 ```
 
-Inside the extracted full ZIP, run the bundled reader against the local manifest.
+Inside the extracted core ZIP, run the bundled reader against the local manifest.
 
 ```sh
 python catalogue.py manifest.json --h11 13 --flat 1 --limit 5
@@ -44,10 +69,11 @@ Each table groups all projections of a polytope together. The reader checks the 
 
 ### Build the web edition
 
-Extract the full release into a directory called archive. On Linux with g++, Node.js and Python 3.10 or later, run
+Extract the v1.0.0 core into a directory called archive. Put supplement-v1.1.0.zip, ks-manifest.json and pair_counts.csv from v1.1.0 in the current directory. On Linux with g++, Node.js 20+ and Python 3.10 or later, run
 
 ```sh
 python tools/build_pages.py archive public
+python tools/add_layers.py public .
 node tests/verify_web.js public
 python -m http.server 8000 --bind 127.0.0.1 --directory public
 ```

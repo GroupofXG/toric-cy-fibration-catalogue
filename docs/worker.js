@@ -1,6 +1,47 @@
 'use strict';
-importScripts('config.js?v=1.0.0','model.js?v=1.0.0','codec.js?v=1.0.0');
+importScripts('config.js?v=1.1.0','model.js?v=1.1.0','codec.js?v=1.1.0');
 let base,manifest,resume;
+async function extension(path){
+ const res=await fetch(new URL(path,base));
+ if(!res.ok)throw Error('Could not read '+path+'. Reload the catalogue.');
+ const b=await res.arrayBuffer(),expected=manifest.extensions?.[path];
+ if(expected&&await sha256Hex(b)!==expected)throw Error('Checksum mismatch in '+path+'. Reload the catalogue.');
+ return new TextDecoder().decode(b);
+}
+async function getJSON(path){return JSON.parse(await extension(path))}
+async function layer(s){
+ const [name,digest,n,unpacked]=s.layer;
+ const res=await fetch(new URL('layers/'+name,base));
+ if(!res.ok)throw Error('Pair data unavailable for '+name+'. Try again.');
+ const b=await res.blob();
+ if(b.size!==n||await sha256Hex(await b.arrayBuffer())!==digest)throw Error('Bad layer checksum for '+name);
+ const raw=await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+ const data=new DataView(raw);
+ if(raw.byteLength!==unpacked||data.getUint32(0,true)!==0x314c534b||data.getUint32(4,true)!==s.rows)throw Error('Layer alignment error in '+name);
+ return data;
+}
+function attach(t,data){
+ let at=t.n+8;
+ const start=new Map();
+ for(let i=0,j;i<t.n;i=j){
+  for(j=i+1;j<t.n&&t.slot[j]===t.slot[i];)j++;
+  if(j>i+1){start.set(t.slot[i],at);at+=(j-i)*(j-i-1)}
+ }
+ if(at!==data.byteLength)throw Error('Pair count does not match the projections.');
+ t.parse=i=>{
+  const r=parseRow(t.row(i)),d=data.getUint8(8+i);
+  r.degree=d&7;r.reason=d>>3;return r;
+ };
+ t.pairs=group=>{
+  let pos=start.get(group[0].slot);
+  for(const r of group)r.pair={};
+  for(let i=0;i<group.length;i++)for(let j=i+1;j<group.length;j++){
+   const a=group[i],b=group[j];
+   a.pair[b.q]=b.pair[a.q]=data.getUint16(pos,true);pos+=2;
+  }
+ };
+ return t;
+}
 const cache=new Map();
 async function init(){
  if(demo){
@@ -11,6 +52,15 @@ async function init(){
   const res=await fetch(base,{cache:'no-cache'});
   if(!res.ok)throw Error('Cannot load the catalogue manifest.');
   manifest=await res.json();
+  if(manifest.version!=='v1.1.0'&&manifest.version!=='v1.0.0')throw Error('Unrecognized core version.');
+  const [ls,counts]=await Promise.all([getJSON('layers.json'),getJSON('quick.json')]);
+  const byName=new Map(ls.map(r=>[r[0],r]));
+  for(const s of manifest.shards){
+   s.layer=byName.get(s.path.split('/').pop());
+   if(!s.layer)throw Error('Missing projection layer.');
+   s.bytesTotal=s.bytes+s.layer[2];
+  }
+  manifest.version='v1.1.0';manifest.counts=counts;
   if(![2,3].includes(manifest.schema)||!manifest.shards||!manifest.shards.length)throw Error('Unsupported catalogue version.');
  }
  const {version,shards,totals,tables}=manifest;
@@ -19,7 +69,8 @@ async function init(){
 async function shard(s){
  if(demo)return fixtures().filter(line=>line.startsWith(s.h+'\t'));
  if(cache.has(s.path))return cache.get(s.path);
- const lines=await readPart(s,base);
+ const [t,data]=await Promise.all([readPart(s,base),layer(s)]);
+ const lines=attach(t,data);
  if(cache.size>=4)cache.delete(cache.keys().next().value);
  cache.set(s.path,lines);
  return lines;
@@ -29,6 +80,30 @@ function add(table,f,n,flat,smooth,co,nested,solo){
  const c=table.get(f);c.n+=n;c.flat+=flat*n;c.smooth+=smooth*n;
  c.co+=co*n;c.nested+=nested*n;c.solo+=solo*n;
 }
+let pairCounts;
+async function summarize(mode,a){
+ const out=new Map();
+ function plus(h,n){if(n)out.set(h,(out.get(h)||0)+n)}
+ function selected(f,deg,z){
+  return (!a.f||+a.f===f)&&(!a.flat||+a.flat===+(z===0))&&(!a.smooth||+a.smooth===+(z<2))&&
+   (!a.section||+a.section===+(deg===1))&&(!a.degree||+a.degree===deg)&&(!a.reason||+a.reason===z);
+ }
+ if(mode==='pairs'&&fastPairs(a)){
+  if(!pairCounts){
+   pairCounts=(await extension('pair_counts.csv')).trim().split(/\r?\n/).slice(1).map(l=>l.split(',').map(Number));
+  }
+  const level=({cy:2,full:1,reduced:0})[a.space]??2;
+  const companion=(f,z)=>(!a.other||+a.other===f)&&(!a.both||+a.both===+(z===0));
+  for(const [h,f,d,z,g,e,y,w,k,n] of pairCounts){
+   if(k>level||a.h&&h!==+a.h||a.k3&&w!==+a.k3||a.elliptic&&(d!==1||e!==1||z||y))continue;
+   if(selected(f,d,z)&&companion(g,y)||selected(g,e,y)&&companion(f,z))plus(h,n);
+  }
+ }else if(mode==='rows'&&fastCensus(a)){
+  for(const [h,f,flat,sm,co,nst,solo,n,degree,reason] of manifest.counts)
+   if((!a.h||+a.h===h)&&(!a.solo||+a.solo===solo)&&selected(f,degree,reason))plus(h,n);
+ }else return null;
+ return out;
+}
 async function search({mode,a,id,offset,limit,exact}){
  const totals=new Map(),rows=[];
  let hits=0,idx=0,used=0,checkpoint=24e6;
@@ -36,15 +111,21 @@ async function search({mode,a,id,offset,limit,exact}){
   postMessage({kind:'results',rows:mode==='census'?[...totals.values()].sort((a,b)=>a.f-b.f):rows,hits,more});
  }
  if(!id&&mode==='census'&&manifest.counts&&fastCensus(a)){
-  for(const [h,f,flat,smooth,co,nested,solo,n] of manifest.counts){
+  for(const [h,f,flat,smooth,co,nested,solo,n,degree,reason] of manifest.counts){
    if((a.h&&+a.h!==h)||(a.f&&+a.f!==f)||(a.flat&&+a.flat!==flat)||(a.smooth&&+a.smooth!==smooth)||(a.solo&&+a.solo!==solo))continue;
+   if(a.section&&+a.section!==Number(degree===1)||a.degree&&+a.degree!==degree||a.reason&&+a.reason!==reason)continue;
    add(totals,f,n,flat,smooth,co,nested,solo);hits+=n;
   }
   return finish();
  }
- const chunks=manifest.shards.filter(s=>relevant(s,a,mode)&&(!id||id.slot>=s.first&&id.slot<=s.last));
+ const summary=(!demo&&!id)?await summarize(mode,a):null;
+ const count=summary?[...summary.values()].reduce((x,y)=>x+y,0):null;
+ if(summary&&count<=offset){hits=count;return finish()}
+ const chunks=manifest.shards.filter(s=>(!summary||summary.has(s.h))&&relevant(s,a,mode)&&(!id||id.slot>=s.first&&id.slot<=s.last));
  const unfiltered=mode==='rows'&&Object.keys(a).every(k=>k==='h')&&!demo;
+ let active;
  function consume(group,s){
+  if((id||mode==='pairs')&&active?.pairs)active.pairs(group);
   if(id){
    if(group[0].slot===id.slot&&(id.q===undefined||group.some(r=>r.q===id.q))){
     postMessage({kind:'record',group,id,source:s.path});return true;
@@ -57,6 +138,9 @@ async function search({mode,a,id,offset,limit,exact}){
     add(totals,r.f,1,r.flat,r.smooth,+multi(r),+(r.winds.length>0),+single(r));
    }else if(hits>=offset&&rows.length<limit)rows.push(x);
    hits++;
+   if(summary&&(hits>=count||rows.length===limit)){
+    hits=count;finish();return true;
+   }
    if(mode!=='census'&&!exact&&hits>offset+limit){
     if(unfiltered){hits=chunks.reduce((n,k)=>n+k.rows,0);finish()}else finish(true);
     return true;
@@ -72,10 +156,10 @@ async function search({mode,a,id,offset,limit,exact}){
    await new Promise(resolve=>{resume=resolve});
    checkpoint=used+48e6;
   }
-  used+=s.bytes;
+  used+=s.bytesTotal||s.bytes;
   postMessage({kind:'progress',i:idx,n:chunks.length,h:s.h,hits});
   let group=[];
-  const part=await shard(s);
+  const part=active=await shard(s);
   if(part.row){
    for(let i=0;i<part.n;++i){
     if(id&&part.slot[i]!==id.slot)continue;
@@ -87,7 +171,7 @@ async function search({mode,a,id,offset,limit,exact}){
     if(mode==='rows'||mode==='census'){
      if((a.f&&+a.f!==part.f[i])||(a.flat&&+a.flat!==part.flat[i])||(a.rank&&+a.rank!==part.rank[i]))continue;
     }
-    group.push(parseRow(part.row(i)));
+    group.push(part.parse(i));
    }
   }else for(const line of part){
    const cut=line.indexOf('\t')+1;
