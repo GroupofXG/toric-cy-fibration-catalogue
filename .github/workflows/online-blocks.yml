@@ -1,0 +1,29 @@
+name: Prepare online blocks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: catalogue-reader-blocks
+  cancel-in-progress: false
+
+jobs:
+  blocks:
+    if: github.repository == 'GroupofXG/toric-cy-fibration-catalogue' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v6
+      - name: Limit outbound traffic on this one-use hosted runner
+        run: |
+          set -eu
+          iface="$(ip -o route show default | awk 'NR==1 {print $5}')"
+          test -n "$iface"
+          sudo tc qdisc replace dev "$iface" root tbf rate 29500kbit burst 48kb latency 800ms
+          tc qdisc show dev "$iface" | grep '^qdisc tbf '
+          df -h .
+      - name: Mirror the frozen release by verified block
+        run: python3 -Bu tools/online_blocks.py
