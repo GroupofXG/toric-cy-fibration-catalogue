@@ -40,6 +40,7 @@ function resetContent(){
  $('table').replaceChildren();$('heading').textContent='Results';$('detail').replaceChildren();notify();
 }
 const relative=path=>new URL(path,new URL(self.CATALOGUE_MANIFEST,location.href)).href;
+function viewPart(path){return 'tables.html?part='+encodeURIComponent(path.split('/').pop().split('.')[0])}
 function partLink(path,label){
  const s=info.shards.find(x=>x.path===path);
  if(!s)return '';
@@ -77,13 +78,13 @@ function setup(data){
   const release='https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.0.0/';
   const bulk=data.version?
     '<p class="downloads"><a href="'+release+'toric-cy-fibrations-v1.0.0.zip">Core projections · ZIP, 2.11 GB ↓</a><a href="'+release+'fibration-tables-v1.0.0.zip">Core tables · ZIP, 1.39 MB ↓</a><a href="'+release+'SHA256SUMS.txt">ZIP checksums</a></p>':'';
-  $('availability').innerHTML='<p>'+num(t.polytopes)+' polytopes with a realizable projection. Each file keeps all labels of a polytope together. The search index has '+num(data.shards.length)+' parts ('+bytes(sum)+' in total). You can download a single table or a block of projections below.</p>'+bulk+
-    '<details><summary>Core tables · reduced FRST · CSV</summary><div id="tables">'+data.tables.map(t=>'<a download href="'+text(relative(t.path))+'">'+text(t.path.split('/').pop())+'</a>').join('')+'</div></details>'+
+  $('availability').innerHTML='<p>'+num(t.polytopes)+' polytopes with a realizable projection. Each file keeps all labels of a polytope together. The search index has '+num(data.shards.length)+' parts ('+bytes(sum)+' in total). Each file can be read online or saved for local use.</p>'+bulk+
+    '<details><summary>Core tables · reduced FRST · CSV</summary><div id="tables">'+data.tables.map(t=>'<span><a href="tables.html?table='+encodeURIComponent(t.path.split('/').pop())+'">'+text(t.path.split('/').pop())+'</a> <a download aria-label="Download '+text(t.path.split('/').pop())+'" href="'+text(relative(t.path))+'">↓</a></span>').join('')+'</div></details>'+
     '<details><summary>Original 16 columns by Hodge number · TSV</summary><p><label for="volume">Select h<sup>1,1</sup> </label><select id="volume">'+hs.map(h=>'<option>'+h+'</option>').join('')+'</select></p><div id="parts"></div></details>'+
     '<p><a href="'+text(self.CATALOGUE_MANIFEST)+'" download>Index manifest</a> &nbsp; · &nbsp; <a href="'+text(relative('SHA256SUMS'))+'" download>Index checksums</a> &nbsp; · &nbsp; <a href="guide.html#schema">Column definitions</a></p>';
   $('volume').onchange=()=>{
    const parts=info.shards.filter(s=>s.h===+$('volume').value);
-   $('parts').innerHTML=table(['Download','Slots','Projections','Transfer'],parts.map(s=>[partLink(s.path),num(s.first)+' – '+num(s.last),num(s.rows),bytes(s.bytes)]));
+   $('parts').innerHTML=table(['File','Online','Slots','Projections','Transfer'],parts.map(s=>[partLink(s.path),'<a href="'+viewPart(s.path)+'">Browse →</a>',num(s.first)+' – '+num(s.last),num(s.rows),bytes(s.bytes)]));
   };
   $('volume').onchange();
  }
@@ -105,6 +106,10 @@ function launch(){
    if(data.kind==='results')renderResults(data);
    if(data.kind==='record')renderRecord(data);
     if(data.kind==='missing'){
+     const candidate=new URLSearchParams(location.search).get('id');
+     if(!demo&&candidate&&parseId(candidate)){
+      location.replace('volumes.html?id='+encodeURIComponent(candidate));return;
+     }
      fail(demo?'Example ID not found. Try EX01 or EX01_q2.':'No realizable projection found for this ID.');
      if(!demo)$('detail').innerHTML='<p>Check the slot and the original candidate label. The compact table also includes rejected candidates and polytopes with no projection.</p><p><a href="volumes.html?id='+encodeURIComponent($('id').value.trim())+'">Look up this ID in the KS files →</a></p>';
     }
@@ -251,7 +256,7 @@ function fan(r){
   return ['<button class="plain ray" data-v="'+i+'"><i>v</i><sub>'+idx+'</sub></button>','('+x+', '+y+')',d>1?'<strong class="nonflat">'+d+'</strong>':d];
  });
  const svg='<svg role="img" viewBox="0 0 300 300" aria-label="Base fan in integral lattice coordinates">'+cones+axes+arrows+heads+labels+'<circle cx="150" cy="150" r="3" fill="#172f47"/></svg>';
- return '<div class="geom"><div><h3>Projection matrix</h3><div class="formula">'+matrix(r)+'</div><div class="tools"><button class="plain" id="copyM">Copy matrix</button><button class="plain" id="tex">Copy LaTeX</button></div><p class="hint">The fiber plane is the kernel of this matrix.</p><p><a href="volumes.html?id='+polyID(r)+'">Vertices &amp; candidate decisions →</a></p></div><div><h3>Base fan · '+surface(r)+'</h3>'+svg+'<div class="hint" id="rayinfo">Grid spacing '+step+(r.smooth?'':' · Shading marks a singular cone')+'</div></div><div><h3>Primitive rays</h3>'+table(['Ray','Coordinates','det with next'],rows)+'<button class="plain" id="copyR">Copy rays</button>'+(r.smooth?'<p class="hint">Cyclic self-intersections<br>'+text(derived(r).self_intersections.join(', '))+'</p>':'')+'</div></div>';
+ return '<div class="geom"><div><h3>Projection matrix</h3><div class="formula">'+matrix(r)+'</div><div class="tools"><button class="plain" id="copyM">Copy matrix</button><button class="plain" id="tex">Copy LaTeX</button></div><p class="hint">The fiber plane is the kernel of this matrix.</p><p><a href="volumes.html?id='+rowID(r)+'">Candidate decisions →</a></p></div><div><h3>Base fan · '+surface(r)+'</h3>'+svg+'<div class="hint" id="rayinfo">Grid spacing '+step+(r.smooth?'':' · Shading marks a singular cone')+'</div></div><div><h3>Primitive rays</h3>'+table(['Ray','Coordinates','det with next'],rows)+'<button class="plain" id="copyR">Copy rays</button>'+(r.smooth?'<p class="hint">Cyclic self-intersections<br>'+text(derived(r).self_intersections.join(', '))+'</p>':'')+'</div></div>';
 }
 function incidence(){
  const input=$('q-list'),raw=input.value.trim();
@@ -289,9 +294,9 @@ function renderRecord({group,id,source}){
  const r=selected=group.find(a=>a.q===id.q)||group.find(a=>String(a.q)===(focus||'').split(',')[0])||group[0];
  allSets=signatures(group);
  const dirs=r.winds;
- let html='<div class="line"><h2>'+polyID(r)+' &nbsp; ('+r.h+', '+r.j+')</h2><div class="tools"><button class="plain" id="permalink">Copy record link</button><button class="plain" id="json">Export JSON ↓</button></div></div>';
+ let html='<div class="line"><h2>'+polyID(r)+' &nbsp; ('+r.h+', '+r.j+')</h2><div class="tools">'+(demo?'':'<a href="volumes.html?id='+rowID(r)+'">Vertices &amp; candidates →</a>')+'<button class="plain" id="permalink">Copy record link</button><button class="plain" id="json">Export JSON ↓</button></div></div>';
  html+='<p>'+group.length+' realizable projection'+(group.length===1?'':'s')+' · '+group.filter(x=>x.flat).length+' flat · '+num(allSets.length)+' exact reduced signature'+(allSets.length===1?'':'s')+'</p>'+rowsTable(group,group.indexOf(r));
- html+='<div class="line sel"><h3>'+rowID(r)+' &nbsp; · &nbsp; '+F(r)+'</h3><div class="tools"><button class="plain" id="geojson">Copy geometry as JSON</button>'+(source?partLink(source,'Source TSV ↓'):'')+'</div></div>'+facts(r)+fan(r);
+ html+='<div class="line sel"><h3>'+rowID(r)+' &nbsp; · &nbsp; '+F(r)+'</h3><div class="tools"><button class="plain" id="geojson">Copy geometry as JSON</button>'+(source?'<a href="'+viewPart(source)+'&amp;column=Projection+ID&amp;find='+polyID(r)+'_q">View source</a>'+partLink(source,'Source TSV ↓'):'')+'</div></div>'+facts(r)+fan(r);
  html+=comparisonForm(group,r)+'<h3>K3 directions of q'+r.q+'</h3>';
  html+=dirs.length?table(['Primitive covector','Common CY companions with this direction'],dirs.map(w=>[wind(w),group.filter(b=>b!==r&&b.winds.some(u=>sigKey(u)===sigKey(w))&&pairCode(r,b)<4).map(b=>link(b)).join(' &nbsp; ')||'None'])):'<p>This base has no pair of opposite rays.</p>';
  html+='<h3 id="exact">Exact signatures · reduced FRST · '+polyID(r)+'</h3><p class="hint">'+(r.empty?'The empty set occurs.':'Every reduced phase has at least one projection.')+' '+(single(r)?'The singleton {q'+r.q+'} occurs.':'Every reduced phase containing q'+r.q+' also contains a companion.')+' <a href="guide.html#phase">Conventions</a></p>';

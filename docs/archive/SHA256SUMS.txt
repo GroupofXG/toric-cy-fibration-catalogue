@@ -1,0 +1,2 @@
+0a5b82b585e001ec863a808e65eacd9fbe0df340865105b97d3f5ac4e11fe3f3  toric-cy-fibrations-v1.0.0.zip
+8fdf8f522865ced76d1e183787150c5164e771817da4a996ce6deef38d3f5f49  fibration-tables-v1.0.0.zip

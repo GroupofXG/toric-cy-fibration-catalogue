@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Paper results · CY Fibrations</title><link rel="stylesheet" href="style.css?v=1.1.0"><link rel="icon" href="mark.svg"><script defer src="network.js?v=1.1.1"></script><script defer src="paper.js?v=1.1.1"></script></head>
-<body><header><div class="wrap mast"><a class="mark" href="./"><img alt="" src="mark.svg" width="34" height="34">CY Fibrations</a><nav><a href="./">Catalogue</a><a href="volumes.html">KS data</a><a href="guide.html">Field guide</a><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue">GitHub ↗</a></nav></div></header>
+<title>Paper results · CY Fibrations</title><link rel="stylesheet" href="style.css?v=1.2"><link rel="icon" href="mark.svg"><script defer src="network.js?v=1.1.1"></script><script defer src="paper.js?v=1.1.1"></script></head>
+<body><header><div class="wrap mast"><a class="mark" href="./"><img alt="" src="mark.svg" width="34" height="34">CY Fibrations</a><nav><a href="./">Catalogue</a><a href="volumes.html">KS records</a><a href="tables.html">Data tables</a><a href="paper.html">Paper results</a><a href="guide.html">Field guide</a><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue">GitHub ↗</a></nav></div></header>
 <main class="wrap guide research"><h1>Paper results</h1>
 <p class="intro">Compare maps on a common hypersurface with maps supported by a single ambient triangulation.</p>
 <div class="banner"><a href="#pairs">Coexistence</a><a href="#triples">Type triples</a><a href="#atlas">Exact vectors</a><a href="#lifts">F-theory lifts</a><a href="#census">Flatness</a></div>
@@ -12,7 +12,7 @@
 <tr><td>Both flat</td><td><a href="./?view=pairs&amp;space=cy&amp;flat=1&amp;both=1">10,127,958</a></td><td><a href="./?view=pairs&amp;space=full&amp;flat=1&amp;both=1">10,085,558</a></td><td><a href="./?view=pairs&amp;space=reduced&amp;flat=1&amp;both=1">7,661,303</a></td></tr>
 <tr><td>Both flat elliptic</td><td><a href="./?view=pairs&amp;space=cy&amp;elliptic=1">9,318,176</a></td><td><a href="./?view=pairs&amp;space=full&amp;elliptic=1">9,294,008</a></td><td><a href="./?view=pairs&amp;space=reduced&amp;elliptic=1">7,085,442</a></td></tr>
 </tbody></table></div>
-<p class="hint">Follow a count to inspect the corresponding pairs. <a href="paper/three_levels.csv" download>Three-level census ↓</a> &nbsp; · &nbsp; <a href="data/pair_counts.csv" download>Pair counts by h¹¹ and fiber ↓</a></p>
+<p class="hint">Follow a count to inspect the corresponding pairs. <a href="tables.html?table=three_levels.csv">Three-level census</a> <a href="paper/three_levels.csv" download aria-label="Download three_levels.csv">↓</a> &nbsp; · &nbsp; <a href="tables.html?table=pair_counts.csv">Pair counts by h¹¹ and fiber</a> <a href="data/pair_counts.csv" download aria-label="Download pair_counts.csv">↓</a></p>
 <h2 id="triples">Three distinct fiber types</h2>
 <p>Of 560 unordered triples, 446 occur on a reduced FRST. A full FRST adds no further types without flatness restrictions. Another 84 occur on a common CY, leaving 30 absent. Additional projections are allowed.</p>
 <form id="types" class="fields triple">
@@ -20,14 +20,14 @@
 <label>Selection<select id="subset"><option value="0">Genus one</option><option value="1">Flat</option><option value="2">Flat elliptic</option></select></label>
 <label>Occurrence<select id="level"><option value="">Any</option><option value="cy">CY only</option><option value="full">Full only¹</option><option value="reduced">Reduced</option><option value="none">Absent on CY</option></select></label>
 </form>
-<div class="line"><span id="count" role="status">Loading triples…</span><div class="tools"><button id="all" class="plain">Show all</button><button id="absent" class="plain">Absent on CY</button><a href="paper/triples.csv" download>All 560 · CSV ↓</a></div></div>
+<div class="line"><span id="count" role="status">Loading triples…</span><div class="tools"><button id="all" class="plain">Show all</button><button id="absent" class="plain">Absent on CY</button><a href="tables.html?table=triples.csv">All 560</a> <a href="paper/triples.csv" download aria-label="Download triples.csv">↓</a></div></div>
 <div class="scroll triplet"><table><thead><tr><th>Fiber types</th><th>Common CY</th><th>Full FRST</th><th>Reduced FRST</th></tr></thead><tbody id="matches"></tbody></table></div>
-<p class="hint">Counts use the three marked projections. Zero means no occurrence. ¹ Full only means full but no reduced FRST for that selection. Try <a href="?types=1,2,3#triples">F₁, F₂, F₃</a>. The old <a href="data/tables/minimal_forbidden.csv">forbidden sets</a> use reduced FRST throughout.</p>
+<p class="hint">Counts use the three marked projections. Zero means no occurrence. ¹ Full only means full but no reduced FRST for that selection. Try <a href="?types=1,2,3#triples">F₁, F₂, F₃</a>. The old <a href="tables.html?table=minimal_forbidden.csv">forbidden sets</a> use reduced FRST throughout.</p>
 <h2 id="atlas">From a paper rank to an exact vector</h2>
 <p>The multiplicity vector records how many labels of each type occur in an exact signature. For size at least two, 13,559 vectors occur exactly on a common CY, 8,272 on a full FRST and 7,775 on a reduced FRST. These counts concern vectors. The labelled <a href="./?view=sets">exact signature search</a> covers reduced FRST.</p>
 <form class="tools" id="lookup-rank"><select id="by" aria-label="Numbering system"><option value="0">Paper rank</option><option value="1">Vector ID</option><option value="2">Color rank</option></select><input id="key" type="number" min="1" max="16203" required aria-label="Number" value="16202"><button class="outline">Find vector</button></form>
 <div id="vector" aria-live="polite"></div>
-<p class="hint"><a href="paper/vector_crosswalk.csv" download>All 16,203 ranks ↓</a> &nbsp; · &nbsp; Exact cells by h¹¹ &nbsp; <a href="paper/reduced_exact_cells.csv" download>Reduced ↓</a> &nbsp; <a href="paper/full_exact_cells.csv" download>Full, size ≥ 2 ↓</a></p>
+<p class="hint"><a href="tables.html?table=vector_crosswalk.csv">All 16,203 ranks</a> <a href="paper/vector_crosswalk.csv" download aria-label="Download vector_crosswalk.csv">↓</a> &nbsp; · &nbsp; Exact cells by h¹¹ &nbsp; <a href="tables.html?table=reduced_exact_cells.csv">Reduced</a> <a href="paper/reduced_exact_cells.csv" download aria-label="Download reduced_exact_cells.csv">↓</a> &nbsp; <a href="tables.html?table=full_exact_cells.csv">Full, size ≥ 2</a> <a href="paper/full_exact_cells.csv" download aria-label="Download full_exact_cells.csv">↓</a></p>
 <p><a href="./?id=P44_K27_q18&amp;contains=18">P44_K27</a> has 885 reduced signatures. Exactly one contains q18. For <a href="./?id=P13_K24217&amp;members=2,5,7,9,10">P13_K24217</a> the five-label signature is exact for a reduced triangulation. The common hypersurface forces two more maps.</p>
 <h2 id="lifts">Two F-theory lifts of X₁₃,₂₃</h2>
 <p><a href="./?id=P13_K4658_q5&amp;contains=3,5">Compare q3 and q5 on P13_K4658 →</a> Both F₈ fibrations share the K3 direction (0, 0, 0, 1). Their fiber classes on the K3 intersect four times, exceeding 2h₃,₅ = 2. They coexist on X without a common full FRST.</p>
@@ -43,5 +43,5 @@
 <tr><td>Dual edge on a smooth base</td><td><a href="./?view=census&amp;reason=1">62,007,396</a></td></tr>
 <tr><td>Singular base alone</td><td><a href="./?view=census&amp;reason=2">91,383</a></td></tr>
 <tr><td>Both</td><td><a href="./?view=census&amp;reason=3">87,101</a></td></tr></tbody></table></div>
-<p><a href="paper/census.csv" download>Download the census by h¹¹, polygon, index and obstruction ↓</a></p>
+<p><a href="tables.html?table=census.csv">The census by h¹¹, polygon, index and obstruction</a> <a href="paper/census.csv" download aria-label="Download census.csv">↓</a></p>
 </main><footer class="wrap">Group of XG &nbsp; / &nbsp; <a href="./">Return to search</a></footer></body></html>

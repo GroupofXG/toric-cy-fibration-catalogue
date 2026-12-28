@@ -1,30 +1,58 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kreuzer–Skarke data · CY Fibrations</title><link rel="stylesheet" href="style.css?v=1.1.0"><link rel="icon" href="mark.svg"><script defer src="network.js?v=1.1.1"></script><script defer src="volumes.js?v=1.1.1"></script></head>
-<body><header><div class="wrap mast"><a class="mark" href="./"><img alt="" src="mark.svg" width="34" height="34">CY Fibrations</a><nav><a href="./">Catalogue</a><a href="paper.html">Paper results</a><a href="guide.html">Field guide</a><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue">GitHub ↗</a></nav></div></header>
-<main class="wrap guide research"><h1>Kreuzer–Skarke data</h1>
-<p class="intro">Locate candidates, four-dimensional vertices and supplementary evidence by catalogue ID. The full sample contains 473,800,776 polytopes and 2,264,992,252 projection candidates.</p>
-<div class="banner"><a href="#find">Find a volume</a><a href="#proofs">Certificates</a><a href="#examples">Worked proofs</a><a href="#files">All files</a></div>
-<h2 id="find">Find a volume</h2>
-<form id="volume-form" class="tools"><label for="ksid">Polytope or candidate</label><input id="ksid" name="id" required maxlength="38" spellcheck="false" value="P13_K4658" autocomplete="off"><button>Find files</button></form>
-<p class="hint">Try <a href="?id=P2_K1_q0">P2_K1_q0</a>, <a href="?id=P7_K5_q1">P7_K5_q1</a> or <a href="?id=P36_K209429">a reconciled case</a>.</p>
-<div id="answer" aria-live="polite">Reading the block index…</div>
-<p>For one ID, <a href="ks_data.py" download>download ks_data.py</a> and run the command above with Python 3.10 or later. It requests only the relevant byte ranges from GitHub and verifies their SHA-256 digests. This page includes a browser preview for selected examples. All slots are accessible through the reader.</p>
-<details><summary>Use ZIP files offline</summary><p>Save <a href="data/ks-manifest.json" download>ks-manifest.json</a> and the listed volumes together. Leave the ZIPs compressed. For a single table add <code>--only candidates</code> or <code>--only geometry</code>.</p><pre id="offline"></pre></details>
+<title>Kreuzer–Skarke records · CY Fibrations</title><link rel="stylesheet" href="style.css?v=1.2"><link rel="icon" href="mark.svg">
+<script defer src="network.js?v=1.1.1"></script><script defer src="reader.js?v=1.2"></script><script defer src="proof-view.js?v=1.2"></script><script defer src="volumes.js?v=1.2"></script></head>
+<body><header><div class="wrap mast"><a class="mark" href="./"><img alt="" src="mark.svg" width="34" height="34">CY Fibrations</a><nav><a href="./">Catalogue</a><a href="volumes.html">KS records</a><a href="tables.html">Data tables</a><a href="paper.html">Paper results</a><a href="guide.html">Field guide</a><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue">GitHub ↗</a></nav></div></header>
+<main class="wrap reading"><h1>Kreuzer–Skarke records</h1>
+<p class="intro">Browse 473,800,776 polytopes and 2,264,992,252 candidate projections, including the labels excluded by the FRST test.</p>
+<div class="modes tabs"><a href="volumes.html" id="records-tab">Polytopes</a><a href="?view=certificates" id="certificates-tab">Certificates</a><a href="?view=files" id="files-tab">Files &amp; examples</a></div>
+<noscript>Enable JavaScript to read individual records.</noscript>
+<div id="state" aria-live="polite" class="hint">Reading the catalogue index…</div>
+<section id="records" hidden>
+<div class="line lookup-bar">
+<form id="by-id" class="tools"><label for="ksid">Catalogue ID</label><input id="ksid" required maxlength="40" spellcheck="false" autocomplete="off" placeholder="P13_K4658 or P7_K5_q1"><button>Open record</button></form>
+<form id="by-slot" class="tools"><label for="h-block"><i>h</i><sup>1,1</sup></label><select id="h-block"></select><label for="slot">Slot K</label><input id="slot" type="number" min="1" required><button class="outline">Go</button></form></div>
+<div class="line note-line"><span class="hint">Try <a href="?id=P2_K1_q0" data-ks>P2_K1_q0</a>, <a href="?id=P7_K5_q1" data-ks>a rejected candidate</a> or <a href="?id=P36_K209429&amp;proof=1#certificate" data-ks>a certificate</a>.</span><span id="range" class="hint"></span></div>
+<p id="problem" hidden role="alert"></p>
+<div id="result" aria-live="polite"></div>
+<section id="certificate" hidden></section>
+<div id="block-table"></div>
+</section>
+<section id="certificates" hidden>
+<h2>Reconciled polytopes</h2>
+<p>Inspect 9,620 cases covering 71,511 candidates. Open a polytope to filter its SAT and UNSAT decisions, check the ordered point basis and read individual witnesses.</p>
+<div class="line"><form class="tools" id="certificate-filters"><label for="cohort">Series</label><select id="cohort"><option value="">All series</option><option value="legacy">Legacy</option><option value="recovered">Recovered</option><option value="supplement">Supplement</option></select><label for="cert-h"><i>h</i><sup>1,1</sup></label><select id="cert-h"><option value="">All</option></select><input id="cert-find" aria-label="Find a polytope" placeholder="Filter by ID" maxlength="32"><button class="outline">Filter</button></form>
+<button id="cert-clear" class="plain">Clear</button></div>
+<div id="cert-list"></div>
+<p class="hint">Some legacy branches retain only a status or digest. <a href="?view=files#proofs">Evidence and conventions</a></p>
+</section>
+<section id="files" class="research guide" hidden>
+<h2>Explore the data</h2>
+<p>All 64 files in the two releases can be read here. Open a record or table in the browser, or use the download links for offline work.</p>
+<div class="downloads"><a href="tables.html">Statistical tables</a><a href="tables.html?part=h002-0000">Projection files</a><a href="#examples">SAT &amp; UNSAT examples</a><a href="tables.html?doc=SHA256SUMS.txt">Checksums</a></div>
+<div id="volume-index"></div>
+<h3>Geometry, candidate decisions and certificates</h3>
+<p class="hint">Choose the first record or browse blocks by Hodge number and slot. Each block is checked against the SHA-256 digest of its compressed member in the release.</p>
+<div id="all-files"></div>
+<h3>Projection files, tables and reference material</h3>
+<div id="release-list"></div>
+<p><a href="tables.html?doc=ks-manifest.json">View the block index</a> or <a href="data/ks-manifest.json" download>download it</a>. Use the <a href="tables.html?doc=ks_data.py">Python reader</a> to query the same records from a script. For offline work, keep the appropriate ZIPs unopened beside the manifest.</p>
+<pre>python ks_data.py P13_K4658_q5
+python ks_data.py P7_K5_q1 --directory .</pre>
 <h2>Reading a decision</h2>
 <p>The slot K counts from one within h¹¹. The zero-based label q is assigned before testing realizability. Each byte records the fiber type and the outcome for one candidate. Of 2,264,992,252 candidates, 151,207,909 have a compatible triangulation and 2,113,784,343 do not. A rejected label has no flatness value. A polytope with zero candidates has an empty list.</p>
 <p>Vertices are given in the four-dimensional lattice N. The one-based source row follows the concatenated input files in order. With the catalogue convention, h¹¹ and h²¹ correspond to <code>h12</code> and <code>h11</code> in the source files. The projection matrix in the <a href="./">main search</a> cuts out the fiber plane as its kernel in this basis.</p>
 <h2 id="proofs">Certificates for 9,620 reconciled polytopes</h2>
-<p>Use a polytope ID in the form above to locate its evidence. These cases cover 71,511 candidates, including 17,557 realizable projections. A successful reduced signature certifies each of its members. Excluding an exact singleton alone does not exclude the projection.</p>
+<p><a href="?view=certificates">Browse all certificates</a> or choose a case from a volume. A successful reduced signature certifies each of its members. Excluding an exact singleton alone does not exclude the projection.</p>
 <p>The 1,378 recovered cases and 3,190 supplementary cases include the retained lifting data and evidence for the exclusion tests. For 5,052 legacy cases some branches retain only a decision or a digest. The branch records document the reconciliation. Their level of detail varies.</p>
 <pre>python ks_data.py P36_K209429 --only certificates</pre>
 <h2 id="examples">Two independently checkable examples</h2>
+<p><a href="tables.html?example=sat">Read the positive example</a> &nbsp; · &nbsp; <a href="tables.html?example=unsat">Read the exclusion</a> &nbsp; · &nbsp; <a href="tables.html?doc=verify.py">View the verifier</a> &nbsp; · &nbsp; <a href="tables.html?doc=README.txt">Notes</a></p>
 <p><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.1.0/proof-examples.zip">Download the example ZIP ↓</a> or save the <a href="examples/verify.py" download>verifier</a> and both JSON files in the same directory, then run <code>python verify.py</code>. Integer determinants and rational supporting planes suffice.</p>
 <ul><li><a href="examples/sat.json" download>P2_K1_q0 · SAT ↓</a> The heights give nine strict lower cones of total normalized volume 27. Every reduced point occurs, and every cone projects into a base cone. This realizable projection has a singular base.</li>
 <li><a href="examples/unsat.json" download>P7_K5_q1 · UNSAT ↓</a> A primitive segment on an edge must appear in any fine triangulation. Its endpoints do not project into any single cone of the prescribed fan.</li></ul>
-<h2 id="files">All files</h2>
 <p><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/tag/v1.1.0">Release v1.1.0</a> &nbsp; · &nbsp; <a href="data/ks-manifest.json" download>Block index ↓</a> &nbsp; · &nbsp; <a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.1.0/SHA256SUMS.txt">Checksums ↓</a></p>
-<div id="all-files"></div>
 <p><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.1.0/supplement-v1.1.0.zip">Section, pair and paper data ↓</a> extend the <a href="./#data">v1.0.0 core projections</a>. See the <a href="guide.html#python">Python readers</a> for a local join.</p>
 <p class="hint">Geometry adapted from the <a href="https://huggingface.co/datasets/calabi-yau-data/polytopes-4d">Kreuzer–Skarke list</a> (<a href="https://arxiv.org/abs/hep-th/0002240">hep-th/0002240</a>), regrouped and encoded as described above. Adapted geometry is distributed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
-</main><footer class="wrap">Group of XG &nbsp; / &nbsp; <a href="./">Return to search</a></footer></body></html>
+</section>
+</main><footer class="wrap">Group of XG &nbsp; / &nbsp; <a href="./">Return to search</a> &nbsp; · &nbsp; <a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/tag/v1.1.0">Data v1.1.0</a></footer></body></html>

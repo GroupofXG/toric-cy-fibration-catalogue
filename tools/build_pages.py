@@ -32,6 +32,11 @@ def build(src, target, jobs):
     check(len(m['shards'])==3652 and len(m['tables'])==14,'Expected 3652 shards and 14 tables')
     shutil.copytree(ROOT/'docs',target,dirs_exist_ok=True)
     shutil.copyfile(ROOT/'tools'/'catalogue.py',target/'catalogue.py')
+    # Make the original offline metadata readable alongside the rebuilt index.
+    archive=target/'archive'
+    archive.mkdir(exist_ok=True)
+    for name in ('README.md','catalogue.py','manifest.json','SHA256SUMS'):
+        shutil.copyfile(src/name,archive/name)
     dst=target/'data'
     for sub in ('tables','index'):
         (dst/sub).mkdir(exist_ok=True,parents=True)

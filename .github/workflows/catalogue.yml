@@ -45,12 +45,24 @@ jobs:
           python3 -B tools/add_layers.py public .
           python3 -B tools/layers.py archive supplement-v1.1.0.zip P13_K4658 > example.json
           (cd public/data && sha256sum --quiet -c SHA256SUMS)
+      - name: Check online records, tables and reference files
+        run: node tests/verify_portal.js public
       - name: Compare every reconstructed TSV with the original
         run: |
           node tests/verify_web.js public 0 0 2 &
           first=$!
           node tests/verify_web.js public 0 1 2
           wait "$first"
+      - name: Apply the daytime upload limit
+        run: |
+          set -eu
+          hour="$(TZ=Asia/Shanghai date +%H)"
+          if (( 10#$hour < 1 || 10#$hour >= 9 )); then
+            iface="$(ip -o route show default | awk 'NR==1 {print $5}')"
+            test -n "$iface"
+            sudo tc qdisc replace dev "$iface" root tbf rate 29500kbit burst 48kb latency 800ms
+            tc qdisc show dev "$iface" | grep '^qdisc tbf '
+          fi
       - uses: actions/upload-pages-artifact@v4
         with:
           path: public

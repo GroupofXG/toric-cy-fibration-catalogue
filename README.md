@@ -4,6 +4,27 @@
 
 The catalogue lists 151,207,909 realizable projections on 114,663,768 polytopes. Of these projections 89,022,029 are flat and 62,185,880 are non-flat. A realizable projection admits at least one compatible fine, regular, star triangulation for its prescribed base fan.
 
+### Read the release files online
+
+[All 64 files](https://groupofxg.github.io/toric-cy-fibration-catalogue/volumes.html?view=files) are indexed by release and collection. The browser requests the blocks needed for a record and checks them against the release manifest.
+
+| Data | Online view |
+| --- | --- |
+| Ordered vertices, fiber polygons and decisions | [KS record](https://groupofxg.github.io/toric-cy-fibration-catalogue/volumes.html?id=P13_K4658) · [a rejected label](https://groupofxg.github.io/toric-cy-fibration-catalogue/volumes.html?id=P7_K5_q1) |
+| Projections, sections, obstructions and pair data | [3,652 projection files](https://groupofxg.github.io/toric-cy-fibration-catalogue/tables.html?part=h013-0000&column=Projection+ID&find=P13_K4658_q) |
+| Reconciled cases | [9,620 certificates](https://groupofxg.github.io/toric-cy-fibration-catalogue/volumes.html?view=certificates) · [one decision](https://groupofxg.github.io/toric-cy-fibration-catalogue/volumes.html?id=P7_K48102&decision=3#certificate) |
+| Independently checkable examples | [SAT](https://groupofxg.github.io/toric-cy-fibration-catalogue/tables.html?example=sat) · [UNSAT](https://groupofxg.github.io/toric-cy-fibration-catalogue/tables.html?example=unsat) · [verifier](https://groupofxg.github.io/toric-cy-fibration-catalogue/tables.html?doc=verify.py) |
+| Core statistics and paper tables | [21 CSV files](https://groupofxg.github.io/toric-cy-fibration-catalogue/tables.html) · [pair counts](https://groupofxg.github.io/toric-cy-fibration-catalogue/tables.html?table=pair_counts.csv) |
+| Readers, format notes, manifests and checksums | [Reference files](https://groupofxg.github.io/toric-cy-fibration-catalogue/tables.html?doc=LAYER-README.txt) |
+
+In **KS records**, enter any polytope or candidate ID, or choose a Hodge number and slot. **Browse this block** filters the indicated range of K. A missing compatible FRST leaves flatness inapplicable. On the certificate page, each decision refers to a set of labels. Excluding one exact set does not by itself exclude its members.
+
+The original ZIPs are the archival copies. The separate `data/ks-reader-v1.1.0` branch holds the same compressed geometry, candidate and certificate members, about 9.51 GB in all. **For the code alone**, clone just the main branch.
+
+```sh
+git clone --single-branch --branch main https://github.com/GroupofXG/toric-cy-fibration-catalogue.git
+```
+
 ## Find a record
 
 Open [P13_K4658_q5](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P13_K4658_q5) to inspect the projection matrix, primitive base rays, Jacobian data and K3 directions. Drop the suffix to see [the whole polytope](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P13_K4658). Each exact signature lists all labels compatible with one reduced FRST. Several phases can have the same signature.
@@ -15,7 +36,7 @@ Open [P13_K4658_q5](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id
 
 ## Candidate decisions, geometry and coexistence
 
-[KS data and volume finder](https://groupofxg.github.io/toric-cy-fibration-catalogue/volumes.html) · [Paper results](https://groupofxg.github.io/toric-cy-fibration-catalogue/paper.html) · [Checksums](https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.1.0/SHA256SUMS.txt)
+[KS records](https://groupofxg.github.io/toric-cy-fibration-catalogue/volumes.html) · [Paper results](https://groupofxg.github.io/toric-cy-fibration-catalogue/paper.html) · [Checksums](https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/download/v1.1.0/SHA256SUMS.txt)
 
 The v1.1.0 extension covers all **473,800,776** polytopes, including 29,223 without a candidate. For each of **2,264,992,252** original candidates it gives the fiber type, the single-projection decision and the flatness obstruction when applicable. The geometry volumes store ordered vertices in N and a one-based source row. The certificate volumes cover the 9,620 reconciled polytopes. Some legacy exclusions retain only their branch status. See the [independent examples](examples/) for two small proofs.
 
@@ -79,6 +100,12 @@ python -m http.server 8000 --bind 127.0.0.1 --directory public
 ```
 
 Open [localhost](http://127.0.0.1:8000/). The verifier runs the browser decoder over every part and compares all reconstructed TSV digests with the original release. The deployment workflow builds the static site on GitHub from the pinned archive. The repository contains the site source and readers. STIX Two Text is provided under the [SIL Open Font License](docs/fonts/stix-two-text-OFL.txt).
+
+The online reader uses [xz-decompress](docs/vendor/LICENSE.txt) to unpack the geometry and candidate blocks in a worker. With the 36 geometry and 10 candidate ZIPs in `release-dir`, run the following optional check to compare every realizable label with the reconstructed projection rows and their obstruction codes.
+
+```sh
+node tests/verify_records.js public release-dir
+```
 
 Run the unit tests with
 

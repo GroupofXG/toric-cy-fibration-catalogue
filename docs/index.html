@@ -3,17 +3,17 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Toric Calabi–Yau fibration catalogue</title>
 <meta name="description" content="Search toric genus-one fibrations and compare common Calabi–Yau, full FRST and reduced FRST realizations. Inspect matrices, base fans and reduced signatures.">
-<link rel="stylesheet" href="style.css?v=1.1.0"><link rel="icon" href="mark.svg">
-<script defer src="network.js?v=1.1.1"></script><script defer src="config.js?v=1.1.1"></script><script defer src="model.js?v=1.1.1"></script><script defer src="codec.js?v=1.1.1"></script><script defer src="catalogue.js?v=1.1.1"></script>
+<link rel="stylesheet" href="style.css?v=1.2"><link rel="icon" href="mark.svg">
+<script defer src="network.js?v=1.1.1"></script><script defer src="config.js?v=1.1.1"></script><script defer src="model.js?v=1.1.1"></script><script defer src="codec.js?v=1.1.1"></script><script defer src="catalogue.js?v=1.2"></script>
 </head><body>
-<header><div class="wrap mast"><a class="mark" href="./"><img alt="" src="mark.svg" width="34" height="34">CY Fibrations</a>
-<nav><a href="paper.html">Paper results</a><a href="guide.html">Field guide</a><a href="volumes.html">KS data</a><a href="#data">Downloads</a><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue">GitHub ↗</a></nav></div></header>
+<header><div class="wrap mast"><a class="mark" href="./"><img alt="" src="mark.svg" width="34" height="34">CY Fibrations</a><nav><a href="volumes.html">KS records</a><a href="tables.html">Data tables</a><a href="paper.html">Paper results</a><a href="guide.html">Field guide</a><a href="#data">Downloads</a><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue">GitHub ↗</a></nav></div></header>
 <main class="wrap">
 <h1>Toric Calabi–Yau fibration catalogue</h1>
 <p class="intro">Find genus-one fibrations on a Calabi–Yau hypersurface and compare their F-theory lifts on a common threefold.</p>
 <div id="banner" class="banner" aria-live="polite">Reading the catalogue index…</div>
 <noscript>Enable JavaScript for interactive search.</noscript>
-<form id="lookup"><label for="id">Catalogue ID</label><input id="id" spellcheck="false" autocomplete="off" placeholder="Polytope or projection ID" required><button class="outline">Open record</button><a href="guide.html#ids">ID format</a></form>
+<form id="lookup"><label for="id">Catalogue ID</label><input id="id" spellcheck="false" autocomplete="off" placeholder="Any polytope or candidate, e.g. P13_K4658_q5" required><button class="outline">Open record</button><a href="guide.html#ids">ID format</a></form>
+<p class="hint entry-links">Browse <a href="volumes.html">473,800,776 polytopes and all candidate decisions</a> · <a href="volumes.html?view=certificates">9,620 certificates</a> · <a href="tables.html">Statistical tables</a></p>
 <p id="notice" role="alert" hidden></p>
 <section id="search">
 <div class="modes" role="group" aria-label="Result type"><button data-mode="rows" aria-pressed="true">Projections</button><button data-mode="sets" aria-pressed="false">Exact signatures</button><button data-mode="pairs" aria-pressed="false">Coexisting pairs</button><button data-mode="census" aria-pressed="false">Fiber census</button></div>
@@ -60,7 +60,7 @@
 <div class="line" id="pageline"><div id="pager"><button class="outline" id="prev">Previous</button><span id="pagenum"></span><button class="outline" id="next">Next</button></div><button class="plain" id="count">Count all matches</button></div></div></section>
 <article id="record" hidden><button id="back" class="plain">← Back to results</button><div id="detail"></div></article>
 <section class="bottom" id="data"><h2>Coverage and downloads</h2>
-<p class="downloads"><a href="volumes.html">All candidates, vertices &amp; certificates</a><a href="paper.html">Three criteria &amp; paper tables</a><a href="guide.html#python">Python readers</a></p>
+<p class="downloads"><a href="volumes.html">Vertices &amp; candidate decisions</a><a href="volumes.html?view=certificates">Certificates</a><a href="volumes.html?view=files">Browse all release files</a><a href="tables.html">Statistics</a><a href="tables.html?part=h002-0000">Projection files</a><a href="tables.html?doc=LAYER-README.txt">Reference files</a></p>
 <div id="availability"></div>
 <p><a href="guide.html">Read the field guide</a> &nbsp; · &nbsp; <a href="guide.html#python">Query with Python</a></p></section>
 </main><footer class="wrap">Group of XG &nbsp; / &nbsp; <a href="https://groupofxg.github.io/toric-cy-orientifold-catalogue/">CY Orientifolds ↗</a></footer></body></html>
