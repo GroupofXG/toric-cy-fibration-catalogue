@@ -119,7 +119,6 @@ const publishedHashes={
  "paper/census.csv": "81f1390b8f0a5ec2be6ddd1469f28de1960d8f02cdd60eff55e09db9a2b9e61e",
  "paper/examples.json": "eab6b539c1133abcac9cbfb6366b5705d7c6edea99628f7a405a9325c0a05fd9",
  "paper/full_exact_cells.csv": "64ae365a2d8e1997f82a3d83535f526d20469ab8a4af9c45bd75e41405222284",
- "paper/pair_counts.csv": "d6fc7e14f74dcc33f9a5d5610ab057d0abf8cbbf726c6b7bd8af91cb01dfadaf",
  "paper/reduced_exact_cells.csv": "f73025946a5ad457bfcf869afdf1129a8e9b92af87e1b57c66e9e72ffa565ba5",
  "paper/three_levels.csv": "5e855dfd56c491ee081ef637b1d8881f94e6f983e17666ba07701583b9216fac",
  "paper/triples.csv": "9c1ec207eaf622b4429e2b769a8a7f9653fb461b69333560c80b3af7fd38e83e",
@@ -137,7 +136,8 @@ const publishedHashes={
  "ks_data.py": "db57b119e1bb8f08839ce97295f5678a36a0d2d67fb4864fe4d0cd3153a4b790",
  "layers.py": "7c6338ccbe3bc936d97b984241a477a626e9478bbd95949bb6d6202a385b2d13",
  "LAYER-README.txt": "1b96fced339322360230249510ecbd252108969c0343f13070e59d4e8cb2f9d7",
- "SHA256SUMS.txt": "1b3892845251ba30ff91e58a6a22f3ab086aca11f9994582dc4d393925acf7f4"
+ "SHA256SUMS.txt": "1b3892845251ba30ff91e58a6a22f3ab086aca11f9994582dc4d393925acf7f4",
+ "data/pair_counts.csv": "d6fc7e14f74dcc33f9a5d5610ab057d0abf8cbbf726c6b7bd8af91cb01dfadaf"
 };
 async function showParts(manifest){
  byId('part-view').hidden=false;
