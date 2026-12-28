@@ -91,7 +91,7 @@ function setup(data){
 }
 function launch(){
  if(worker)worker.terminate();
- worker=new Worker('worker.js?v=1.1.0');
+ worker=new Worker('worker.js?v=1.1.1');
  worker.onmessage=({data})=>{
   if(data.kind==='ready'){
    if(!info)setup(data);else if(job)worker.postMessage(job);

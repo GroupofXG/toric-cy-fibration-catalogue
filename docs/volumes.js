@@ -7,7 +7,7 @@ const names={geometry:'Polytope geometry',candidates:'Candidate decisions',certi
 const link=v=>'<a href="'+root+v.file+'">'+v.file+' ↓</a>';
 const table=(head,rows)=>'<div class="scroll"><table><thead><tr>'+head.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+rows.map(rr=>'<tr>'+rr.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 async function data(path){
- const r=await fetch(path);
+ const r=await catalogueFetch(path);
  if(!r.ok)throw Error('Missing block index. Retry shortly.');
  return r.json();
 }

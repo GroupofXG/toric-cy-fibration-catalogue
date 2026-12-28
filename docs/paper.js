@@ -4,7 +4,7 @@ const types=['a','b','c'].map($);
 const num=n=>n.toLocaleString('en-US');
 const fmt=(n,i)=>n===0?'':(n>1?n+' × ':'')+'F<sub>'+(i+1)+'</sub>';
 async function rows(file){
- const data=await fetch('paper/'+file+'.csv');
+ const data=await catalogueFetch('paper/'+file+'.csv');
  if(!data.ok)throw Error('Data unavailable. Reload this page.');
  return (await data.text()).trim().split(/\r?\n/).slice(1).map(l=>l.split(',').map(x=>x===''?null:Number(x)));
 }

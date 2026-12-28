@@ -1,8 +1,8 @@
 'use strict';
-importScripts('config.js?v=1.1.0','model.js?v=1.1.0','codec.js?v=1.1.0');
+importScripts('network.js?v=1.1.1','config.js?v=1.1.1','model.js?v=1.1.1','codec.js?v=1.1.1');
 let base,manifest,resume;
 async function extension(path){
- const res=await fetch(new URL(path,base));
+ const res=await catalogueFetch(new URL(path,base));
  if(!res.ok)throw Error('Could not read '+path+'. Reload the catalogue.');
  const b=await res.arrayBuffer(),expected=manifest.extensions?.[path];
  if(expected&&await sha256Hex(b)!==expected)throw Error('Checksum mismatch in '+path+'. Reload the catalogue.');
@@ -11,7 +11,7 @@ async function extension(path){
 async function getJSON(path){return JSON.parse(await extension(path))}
 async function layer(s){
  const [name,digest,n,unpacked]=s.layer;
- const res=await fetch(new URL('layers/'+name,base));
+ const res=await catalogueFetch(new URL('layers/'+name,base));
  if(!res.ok)throw Error('Pair data unavailable for '+name+'. Try again.');
  const b=await res.blob();
  if(b.size!==n||await sha256Hex(await b.arrayBuffer())!==digest)throw Error('Bad layer checksum for '+name);
@@ -49,7 +49,7 @@ async function init(){
   manifest={version:'Synthetic preview',shards:hs.map(h=>({h,first:1,last:99,bytes:0}))};
  }else{
   base=new URL(self.CATALOGUE_MANIFEST,self.location.href);
-  const res=await fetch(base,{cache:'no-cache'});
+  const res=await catalogueFetch(base,{cache:'no-cache'});
   if(!res.ok)throw Error('Cannot load the catalogue manifest.');
   manifest=await res.json();
   if(manifest.version!=='v1.1.0'&&manifest.version!=='v1.0.0')throw Error('Unrecognized core version.');

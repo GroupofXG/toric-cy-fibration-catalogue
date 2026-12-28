@@ -61,7 +61,7 @@ async function sha256Hex(buffer){
  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
 }
 async function readPart(s,base){
- const res=await fetch(new URL(s.path,base));
+ const res=await catalogueFetch(new URL(s.path,base));
  if(!res.ok)throw Error('Could not load '+s.path+'. Try the search again.');
  const blob=await res.blob();
  if(blob.size!==s.bytes||await sha256Hex(await blob.arrayBuffer())!==s.sha256)
