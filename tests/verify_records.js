@@ -26,7 +26,7 @@ function script(names,code){
  return vm.runInNewContext(names.map(n=>read(n+'.js').toString()).join('\n')+'\n'+code,env);
 }
 const decode=script(['model','codec'],'decodeColumns');
-const open=script(['reader','ks-worker'],'loadBlock=b=>b.data; openBlock');
+const open=script(['reader','ks-codec','ks-worker'],'loadBlock=b=>b.data; openBlock');
 const include=h=>h%(+total)===+part;
 function blocks(kind){
  return archive.volumes.filter(v=>v.kind===kind).flatMap(v=>v.blocks.filter(r=>include(r[0])).map(row=>({file:v.file,kind,row})));

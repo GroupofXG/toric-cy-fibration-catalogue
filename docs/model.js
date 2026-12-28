@@ -59,8 +59,36 @@ function shared(rows){
 }
 const single=r=>r.sets.some(s=>s.length===1);
 const multi=r=>r.sets.some(s=>s.length>1);
+const intervalCache=new Map();
+function interval(s){
+ if(!intervalCache.has(s)){
+  const [l,u]=String(s).split('..');
+  intervalCache.set(s,[+l,u===undefined?+l:(u?+u:Infinity)]);
+ }
+ return intervalCache.get(s);
+}
+function within(v,s){
+ if(!s)return true;
+ const [l,u]=interval(s);return l<=v&&v<=u;
+}
+const geomFilter=a=>!!(a.facets||a.points||a.dual);
+const countsFilter=a=>!!(a.nc||a.nr||a.nflat||a.nn);
+const certificateFilter=a=>!!(a.cert||a.method||a.decisions);
+const extraFilter=a=>!!(geomFilter(a)||countsFilter(a)||a.nv||certificateFilter(a));
+const physicsFilter=a=>['section','degree','rank','tor','rays','g','nk','size','solo'].some(k=>a[k]);
+const mapFilter=a=>!!(physicsFilter(a)||a.flat||a.smooth||a.reason);
+const directKS=(mode,a)=>(mode==='polys'||mode==='rows'&&(['excluded','all'].includes(a.status)||extraFilter(a)))&&!physicsFilter(a);
+const statusMask=(mode,a)=>{
+ let m=a.status==='excluded'?1:(a.status==='all'||(!a.status&&mode==='polys'))?31:30;
+ if(a.flat)m&=+a.flat?2:28;
+ if(a.smooth)m&=+a.smooth?6:24;
+ if(a.reason)m&=1<<(+a.reason+1);
+ if(physicsFilter(a))m&=30;
+ return m;
+};
 function match(r,a){
- for(const k of ['h','j','f','flat','smooth','rays','rank'])
+ if(!within(r.h,a.h)||!within(r.j,a.j))return false;
+ for(const k of ['f','flat','smooth','rays','rank'])
   if(a[k]!==undefined && r[k]!==Number(a[k]))return false;
  if(a.section && Number(r.degree===1)!==+a.section)return false;
  if(a.degree && r.degree!==+a.degree)return false;
@@ -76,7 +104,7 @@ function fiberList(a){return (a.fibers||'').trim().split(/[,\s]+/).filter(Boolea
 function* matches(group,mode,a){
  if(mode==='sets'){
   const first=group[0];
-  if((a.h&&+a.h!==first.h)||(a.j&&+a.j!==first.j))return;
+  if(!within(first.h,a.h)||!within(first.j,a.j))return;
   const want=fiberList(a);
   for(const qs of signatures(group)){
    if((a.length!==undefined&&+a.length!==qs.length)||qs.length<want.length)continue;
@@ -112,7 +140,7 @@ function* matches(group,mode,a){
 }
 const fastCensus=a=>Object.keys(a).every(k=>['h','f','flat','smooth','solo','section','degree','reason'].includes(k));
 function relevant(s,a,mode){
- if(a.h&&+a.h!==s.h)return false;
+ if(!within(s.h,a.h))return false;
  if(!s.ix)return true;
  const [fs,ranks,torsion,mx,nk,lo,hi]=s.ix;
  if(a.rank!==undefined&&(+a.rank>6||!(ranks&(1<<+a.rank))))return false;

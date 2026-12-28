@@ -3,32 +3,35 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Toric Calabi–Yau fibration catalogue</title>
 <meta name="description" content="Search toric genus-one fibrations and compare common Calabi–Yau, full FRST and reduced FRST realizations. Inspect matrices, base fans and reduced signatures.">
-<link rel="stylesheet" href="style.css?v=1.2"><link rel="icon" href="mark.svg">
-<script defer src="network.js?v=1.1.1"></script><script defer src="config.js?v=1.1.1"></script><script defer src="model.js?v=1.1.1"></script><script defer src="codec.js?v=1.1.1"></script><script defer src="catalogue.js?v=1.2"></script>
-</head><body>
-<header><div class="wrap mast"><a class="mark" href="./"><img alt="" src="mark.svg" width="34" height="34">CY Fibrations</a><nav><a href="volumes.html">KS records</a><a href="tables.html">Data tables</a><a href="paper.html">Paper results</a><a href="guide.html">Field guide</a><a href="#data">Downloads</a><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue">GitHub ↗</a></nav></div></header>
+<link rel="stylesheet" href="style.css?v=1.3"><link rel="icon" href="mark.svg">
+<script defer src="network.js?v=1.1.1"></script><script defer src="config.js?v=1.1.1"></script><script defer src="model.js?v=1.3"></script><script defer src="codec.js?v=1.1.1"></script><script defer src="reader.js?v=1.2"></script><script defer src="proof-view.js?v=1.3"></script><script defer src="catalogue.js?v=1.3"></script>
+</head><body class="catalogue">
+<header><div class="wrap mast"><a class="mark" href="./"><img alt="" src="mark.svg" width="34" height="34">CY Fibrations</a><nav><a href="volumes.html?view=files">Release files</a><a href="tables.html">Data tables</a><a href="paper.html">Paper results</a><a href="guide.html">Field guide</a><a href="#data">Downloads</a><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue">GitHub ↗</a></nav></div></header>
 <main class="wrap">
 <h1>Toric Calabi–Yau fibration catalogue</h1>
-<p class="intro">Find genus-one fibrations on a Calabi–Yau hypersurface and compare their F-theory lifts on a common threefold.</p>
-<div id="banner" class="banner" aria-live="polite">Reading the catalogue index…</div>
+<p class="intro">Search by polytope geometry, fiber type or physical data, or open a record using its catalogue ID.</p>
 <noscript>Enable JavaScript for interactive search.</noscript>
 <form id="lookup"><label for="id">Catalogue ID</label><input id="id" spellcheck="false" autocomplete="off" placeholder="Any polytope or candidate, e.g. P13_K4658_q5" required><button class="outline">Open record</button><a href="guide.html#ids">ID format</a></form>
-<p class="hint entry-links">Browse <a href="volumes.html">473,800,776 polytopes and all candidate decisions</a> · <a href="volumes.html?view=certificates">9,620 certificates</a> · <a href="tables.html">Statistical tables</a></p>
+<div id="banner" class="hint" aria-live="polite">Reading the catalogue index…</div>
 <p id="notice" role="alert" hidden></p>
 <section id="search">
-<div class="modes" role="group" aria-label="Result type"><button data-mode="rows" aria-pressed="true">Projections</button><button data-mode="sets" aria-pressed="false">Exact signatures</button><button data-mode="pairs" aria-pressed="false">Coexisting pairs</button><button data-mode="census" aria-pressed="false">Fiber census</button></div>
+<div class="modes" role="group" aria-label="Result type"><button data-mode="rows" aria-pressed="true">Projections &amp; candidates</button><button data-mode="polys" aria-pressed="false">Polytopes</button><button data-mode="sets" aria-pressed="false">Exact signatures</button><button data-mode="pairs" aria-pressed="false">Coexisting pairs</button><button data-mode="census" aria-pressed="false">Fiber census</button></div>
 <p id="scope"></p>
 <form id="filters">
 <div class="fields" id="primary">
-<label>Hodge number <i>h</i><sup>1,1</sup><select name="h"><option value="">All</option></select></label>
-<label>Hodge number <i>h</i><sup>2,1</sup><input name="j" type="number" min="0" max="491" placeholder="Any"></label>
+<label>Hodge number <i>h</i><sup>1,1</sup><input name="h" data-range maxlength="11" placeholder="e.g. 7 or 7..12"></label>
+<label>Hodge number <i>h</i><sup>2,1</sup><input name="j" data-range maxlength="11" placeholder="e.g. 55"></label>
 <label class="map-field">Fiber polygon<select name="f"><option value="">All types</option></select></label>
+<label class="status-field">FRST realization<select name="status"><option value="">Realizable only</option><option value="all">All candidates</option><option value="excluded">Excluded only</option><option value="ok">Realizable only</option></select></label>
 <label class="map-field">Flatness<select name="flat"><option value="">Either</option><option value="1">Flat</option><option value="0">Non-flat</option></select></label>
 <label class="map-field">Base fan<select name="smooth"><option value="">Either</option><option value="1">Smooth</option><option value="0">Singular</option></select></label>
-<label class="map-field">Rational section<select name="section"><option value="">Either</option><option value="1">With section</option><option value="0">Without section</option></select></label>
+
 <label class="set-field" hidden>Fiber types<input name="fibers" placeholder="e.g. F2, F5, F5" maxlength="100" autocomplete="off"></label>
 <label class="set-field" hidden>Type matching<select name="relation"><option value="">Contains these</option><option value="exact">Exactly these</option></select></label>
 <label class="set-field" hidden>Signature size<input type="number" min="0" name="length" placeholder="Any, including 0"></label>
+<label>Vertices<input name="nv" data-range maxlength="8" placeholder="e.g. 8..12"></label>
+<label>Realizable projections per polytope<input name="nr" data-range maxlength="8" placeholder="e.g. 2.."></label>
+<label>Supplementary certificate<select name="cert"><option value="">Any</option><option value="with">With certificate</option><option value="legacy">Legacy series</option><option value="recovered">Recovered series</option><option value="supplement">Supplement series</option></select></label>
 </div>
 <div id="set-fields" class="actions" hidden>
 <label><input type="checkbox" name="allflat" value="1"> All members flat</label>
@@ -40,8 +43,19 @@
 <label>Companion flatness<select name="both"><option value="">Either</option><option value="1">Flat</option><option value="0">Non-flat</option></select></label>
 <label>Shared K3 fibration<select name="k3"><option value="">Either</option><option value="1">Shared direction</option><option value="0">No shared direction</option></select></label>
 <label class="elliptic"><input type="checkbox" name="elliptic" value="1"> Both flat elliptic</label></div>
-<details id="advanced"><summary>Geometry and physics filters</summary>
+<p class="hint" id="range-tip">Use an exact value or an inclusive range such as 8..12, 12.. or ..8. <a href="guide.html#search">Filter definitions</a></p>
+<details id="shape"><summary>Polytope geometry and candidate counts</summary>
 <div class="fields">
+<label>Facets<input name="facets" data-range maxlength="8" placeholder="Any"></label>
+<label>Lattice points<input name="points" data-range maxlength="10" placeholder="Any"></label>
+<label>Dual lattice points<input name="dual" data-range maxlength="10" placeholder="Any"></label>
+<label>Candidates per polytope<input name="nc" data-range maxlength="8" placeholder="e.g. 0"></label>
+<label>Flat projections per polytope<input name="nflat" data-range maxlength="8" placeholder="e.g. 2.."></label>
+<label>Non-flat projections per polytope<input name="nn" data-range maxlength="8" placeholder="e.g. 1.."></label>
+</div><p class="hint">Counts include all labels of the polytope, before applying the fiber and physics filters.</p></details>
+<details id="advanced"><summary>Flatness, sections, Mordell–Weil group and gauge algebra</summary>
+<div class="fields">
+<label class="map-field">Rational section<select name="section"><option value="">Either</option><option value="1">With section</option><option value="0">Without section</option></select></label>
 <label>Non-flat obstruction<select name="reason"><option value="">Any</option><option value="1">Dual edge only</option><option value="2">Singular base only</option><option value="3">Both</option></select></label>
 <label>Multisection index<select name="degree"><option value="">Any</option><option value="1">1 (section)</option><option>2</option><option>3</option><option>4</option></select></label>
 <label>Number of base rays<input type="number" name="rays" min="3" placeholder="Any"></label>
@@ -52,13 +66,37 @@
 <label>MW torsion<select name="tor"><option value="">Any</option><option value="0">Trivial</option><option value="2">ℤ/2</option><option value="3">ℤ/3</option><option value="2,2">ℤ/2 ⊕ ℤ/2</option></select></label>
 <label>Gauge factor<input name="g" maxlength="6" autocapitalize="characters" pattern="[a-gA-G][1-9][0-9]*|0" title="One Lie algebra factor, e.g. A1, or 0 for no nonabelian factor" placeholder="e.g. A1"></label>
 </div><p class="hint">Gauge factors refer to the codimension-one nonabelian algebra of the Jacobian for flat maps. <a href="guide.html#physics">Conventions</a></p></details>
-<div class="actions"><button id="submit">Search projections</button><button type="button" id="reset-filters" class="plain">Reset filters</button><span id="estimate"></span></div>
+<details id="evidence"><summary>Certificate methods and decision counts</summary>
+<div class="fields">
+<label>Decision method<select name="method">
+<option value="">Any method</option>
+<option value="SAT">Any SAT</option><option value="UNSAT">Any UNSAT</option>
+<option value="SAT_EXACT_FRST">SAT · exact FRST</option>
+<option value="UNSAT_AT_LEAST_SIGNATURE_NEW_QUOTIENT_FAN_RAY">UNSAT · new quotient fan ray</option>
+<option value="UNSAT_EXACT_CERTIFIED">UNSAT · certified</option>
+<option value="UNSAT_EXACT_DIRECT_SMALL_FACET_CERTIFICATE">UNSAT · direct small facet</option>
+<option value="UNSAT_EXACT_LOCAL_FACET_CERTIFICATE">UNSAT · local facet</option>
+<option value="UNSAT_EXACT_MONOTONE_SUPERSET_OF_LOCAL_CERTIFICATE">UNSAT · monotone superset</option>
+<option value="UNSAT_EXACT_PRECATALOG_LOCAL_FACET_CERTIFICATE">UNSAT · precatalog local facet</option>
+<option value="UNSAT_EXACT_PRECHECK">UNSAT · precheck</option>
+<option value="UNSAT_EXACT_PREFLIGHT_RELAXATION">UNSAT · preflight relaxation</option>
+<option value="UNSAT_EXACT_SIGNATURE_BY_VERIFIED_AMBIENT_AUTOMORPHISM">UNSAT · ambient automorphism</option>
+</select></label>
+<label>Decisions per certificate<input name="decisions" data-range maxlength="17" placeholder="e.g. 10.."></label>
+</div><p class="hint">A certificate belongs to a polytope. Each SAT or UNSAT decision concerns a target set of labels. <a href="guide.html#search">How to interpret the results</a></p></details>
+<div class="actions"><button id="submit">Search projections</button><button type="button" id="reset-filters" class="outline">Reset</button><span id="estimate"></span></div>
 </form>
+<p id="examples" class="hint">Examples
+<a href="?h=7&amp;j=55&amp;f=1&amp;status=excluded">Excluded F₁ candidates</a>
+<a href="?view=polys&amp;nr=0&amp;nc=1..">Candidates but no realization</a>
+<a href="?view=polys&amp;method=UNSAT_AT_LEAST_SIGNATURE_NEW_QUOTIENT_FAN_RAY">New quotient fan ray</a>
+<a href="?h=7..13&amp;rank=2&amp;flat=1">Flat maps with MW rank 2</a>
+<a href="?view=pairs&amp;k3=1&amp;elliptic=1">Elliptic pairs with a common K3</a></p>
 <div id="results">
 <div class="line"><h2 id="heading">Results</h2><div class="tools"><button class="plain" id="share">Copy search link</button><button class="plain" id="csv">Export page ↓</button></div></div>
 <div id="progress" role="status"></div><div id="table"></div>
 <div class="line" id="pageline"><div id="pager"><button class="outline" id="prev">Previous</button><span id="pagenum"></span><button class="outline" id="next">Next</button></div><button class="plain" id="count">Count all matches</button></div></div></section>
-<article id="record" hidden><button id="back" class="plain">← Back to results</button><div id="detail"></div></article>
+<article id="record" hidden><button id="back" class="plain">← Back to results</button><div id="detail"></div><section id="certificate" class="reading" hidden></section></article>
 <section class="bottom" id="data"><h2>Coverage and downloads</h2>
 <p class="downloads"><a href="volumes.html">Vertices &amp; candidate decisions</a><a href="volumes.html?view=certificates">Certificates</a><a href="volumes.html?view=files">Browse all release files</a><a href="tables.html">Statistics</a><a href="tables.html?part=h002-0000">Projection files</a><a href="tables.html?doc=LAYER-README.txt">Reference files</a></p>
 <div id="availability"></div>

@@ -1,5 +1,6 @@
 'use strict';
-importScripts('network.js?v=1.1.1','config.js?v=1.1.1','model.js?v=1.1.1','codec.js?v=1.1.1');
+importScripts('network.js?v=1.1.1','config.js?v=1.1.1','model.js?v=1.3','codec.js?v=1.1.1');
+importScripts('reader.js?v=1.2','vendor/xz-decompress.js','ks-codec.js?v=1.3','joined.js?v=1.3');
 let base,manifest,resume;
 async function extension(path){
  const res=await catalogueFetch(new URL(path,base));
@@ -95,12 +96,17 @@ async function summarize(mode,a){
   const level=({cy:2,full:1,reduced:0})[a.space]??2;
   const companion=(f,z)=>(!a.other||+a.other===f)&&(!a.both||+a.both===+(z===0));
   for(const [h,f,d,z,g,e,y,w,k,n] of pairCounts){
-   if(k>level||a.h&&h!==+a.h||a.k3&&w!==+a.k3||a.elliptic&&(d!==1||e!==1||z||y))continue;
+   if(k>level||!within(h,a.h)||a.k3&&w!==+a.k3||a.elliptic&&(d!==1||e!==1||z||y))continue;
    if(selected(f,d,z)&&companion(g,y)||selected(g,e,y)&&companion(f,z))plus(h,n);
   }
  }else if(mode==='rows'&&fastCensus(a)){
   for(const [h,f,flat,sm,co,nst,solo,n,degree,reason] of manifest.counts)
-   if((!a.h||+a.h===h)&&(!a.solo||+a.solo===solo)&&selected(f,degree,reason))plus(h,n);
+   if(within(h,a.h)&&(!a.solo||+a.solo===solo)&&selected(f,degree,reason))plus(h,n);
+ }else if(mode==='rows'&&!extraFilter(a)){
+  if(a.j&&!physicsFilter(a)){
+   await ks();const indexed=await histogram('m',mode,a,()=>true);
+   for(const b of blocks)plus(b.h,indexed[b.i]);
+  }else return physicalCounts(a);
  }else return null;
  return out;
 }
@@ -108,22 +114,26 @@ async function search({mode,a,id,offset,limit,exact}){
  const totals=new Map(),rows=[];
  let hits=0,idx=0,used=0,checkpoint=24e6;
  function finish(more=false){
-  postMessage({kind:'results',rows:mode==='census'?[...totals.values()].sort((a,b)=>a.f-b.f):rows,hits,more});
+  postMessage({kind:'results',joined:mode==='polys',rows:mode==='census'?[...totals.values()].sort((a,b)=>a.f-b.f):rows,hits,more});
  }
  if(!id&&mode==='census'&&manifest.counts&&fastCensus(a)){
   for(const [h,f,flat,smooth,co,nested,solo,n,degree,reason] of manifest.counts){
-   if((a.h&&+a.h!==h)||(a.f&&+a.f!==f)||(a.flat&&+a.flat!==flat)||(a.smooth&&+a.smooth!==smooth)||(a.solo&&+a.solo!==solo))continue;
+   if(!within(h,a.h)||(a.f&&+a.f!==f)||(a.flat&&+a.flat!==flat)||(a.smooth&&+a.smooth!==smooth)||(a.solo&&+a.solo!==solo))continue;
    if(a.section&&+a.section!==Number(degree===1)||a.degree&&+a.degree!==degree||a.reason&&+a.reason!==reason)continue;
    add(totals,f,n,flat,smooth,co,nested,solo);hits+=n;
   }
   return finish();
  }
- const summary=(!demo&&!id)?await summarize(mode,a):null;
+ const narrow=!!a.h&&manifest.shards.filter(s=>within(s.h,a.h)).length<=4;
+ const summary=(!demo&&!id&&!(narrow&&mode==='rows'&&!fastCensus(a)))?await summarize(mode,a):null;
  const count=summary?[...summary.values()].reduce((x,y)=>x+y,0):null;
  if(summary&&count<=offset){hits=count;return finish()}
- const chunks=manifest.shards.filter(s=>(!summary||summary.has(s.h))&&relevant(s,a,mode)&&(!id||id.slot>=s.first&&id.slot<=s.last));
+ const join=(!demo&&!id&&(mode==='polys'||extraFilter(a)))?await gates(a):null;
+ const filter=join&&!narrow&&physicsFilter(a)&&mode!=='sets'?await physicalCounts(a):summary;
+ const chunks=manifest.shards.filter(s=>(!filter||filter.has(s.h)&&filter.byShard?.get(s.path)!==0)&&(!join||join.canMatch(s))&&relevant(s,a,mode)&&(!id||id.slot>=s.first&&id.slot<=s.last));
+ if(!summary&&chunks.length<=(join?4:9))exact=true;
  const unfiltered=mode==='rows'&&Object.keys(a).every(k=>k==='h')&&!demo;
- let active;
+ let active,check;
  function consume(group,s){
   if((id||mode==='pairs')&&active?.pairs)active.pairs(group);
   if(id){
@@ -132,7 +142,14 @@ async function search({mode,a,id,offset,limit,exact}){
    }
    return false;
   }
-  for(const x of matches(group,mode,a)){
+  const meta=check?.(group[0]);
+  if(check&&!meta)return false;
+  const found=mode==='polys'?group.filter(r=>match(r,a)):[];
+  const first=found[0];
+  const results=mode!=='polys'?matches(group,mode,a):first?
+   [{meta,q:first.q,code:(first.f-1)+16*(first.reason+1),matches:found.length}]:[];
+  for(const x of results){
+   if(meta)x.meta=meta;
    if(mode==='census'){
     const r=x.r;
     add(totals,r.f,1,r.flat,r.smooth,+multi(r),+(r.winds.length>0),+single(r));
@@ -148,22 +165,33 @@ async function search({mode,a,id,offset,limit,exact}){
   }
   return false;
  }
+ let lastH,skip;
  for(const s of chunks){
   idx++;
-  if(unfiltered&&hits+s.rows<=offset){hits+=s.rows;continue}
+  if(summary){
+   if(lastH!==s.h){
+    lastH=s.h;skip=hits+summary.get(s.h)<=offset;
+    if(skip)hits+=summary.get(s.h);
+   }
+   if(skip)continue;
+   const n=summary.byShard?.get(s.path);
+   if(n&&hits+n<=offset){hits+=n;continue}
+  }
+  if(!summary&&unfiltered&&hits+s.rows<=offset){hits+=s.rows;continue}
   if(!id&&!exact&&mode!=='census'&&used>=checkpoint){
    postMessage({kind:'paused',hits,used});
    await new Promise(resolve=>{resume=resolve});
    checkpoint=used+48e6;
   }
-  used+=s.bytesTotal||s.bytes;
+  used+=(s.bytesTotal||s.bytes)+(join?join.size(s):0);
   postMessage({kind:'progress',i:idx,n:chunks.length,h:s.h,hits});
   let group=[];
   const part=active=await shard(s);
+  if(join)check=await join.open(s);
   if(part.row){
    for(let i=0;i<part.n;++i){
     if(id&&part.slot[i]!==id.slot)continue;
-    if(a.j&&part.j[i]!==+a.j)continue;
+    if(!within(part.j[i],a.j))continue;
     if(group.length&&part.slot[i]!==group[0].slot){
      if(consume(group,s))return;
      group=[];
@@ -181,7 +209,7 @@ async function search({mode,a,id,offset,limit,exact}){
     if(consume(group,s))return;
     group=[];
    }
-   if(a.j&&+a.j!==parseInt(line.slice(line.indexOf('\t',cut)+1),10))continue;
+   if(!within(parseInt(line.slice(line.indexOf('\t',cut)+1),10),a.j))continue;
    group.push(parseRow(line));
   }
   if(group.length&&consume(group,s))return;
@@ -192,5 +220,5 @@ async function search({mode,a,id,offset,limit,exact}){
 const report=e=>postMessage({kind:'error',message:e.message});
 onmessage=({data})=>{
  if(data.resume){if(resume)resume();resume=null;return}
- (data.init?init():search(data)).catch(report);
+ (data.init?init():handle(data)).catch(report);
 };

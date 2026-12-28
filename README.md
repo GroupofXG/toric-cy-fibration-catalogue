@@ -4,6 +4,16 @@
 
 The catalogue lists 151,207,909 realizable projections on 114,663,768 polytopes. Of these projections 89,022,029 are flat and 62,185,880 are non-flat. A realizable projection admits at least one compatible fine, regular, star triangulation for its prescribed base fan.
 
+### Combined search
+
+Use the [homepage](https://groupofxg.github.io/toric-cy-fibration-catalogue/) without an ID. Search the two releases together by Hodge numbers, geometry, candidate and realization counts, fiber type, flatness, sections, physics and certificate method. [Filter definitions](https://groupofxg.github.io/toric-cy-fibration-catalogue/guide.html#search)
+
+- [637 excluded F1 labels at (7,55)](https://groupofxg.github.io/toric-cy-fibration-catalogue/?h=7&j=55&f=1&status=excluded) belong to [465 polytopes](https://groupofxg.github.io/toric-cy-fibration-catalogue/?view=polys&h=7&j=55&f=1&status=excluded).
+- [Polytopes with both flat and non-flat projections](https://groupofxg.github.io/toric-cy-fibration-catalogue/?view=polys&nflat=1..&nn=1..) use counts over each complete slot.
+- [Certificates with the new quotient fan ray exclusion](https://groupofxg.github.io/toric-cy-fibration-catalogue/?view=polys&method=UNSAT_AT_LEAST_SIGNATURE_NEW_QUOTIENT_FAN_RAY) link directly to one matching target set per polytope.
+
+The data branch `data/filters-v1.1.0` holds 277 MB of derived indexes. The worker uses joint histograms to count matching labels and distinct slots. For filters spanning separate histograms, it checks individual records before counting. The deployment verifies every file against [the pinned manifest](docs/query.json). No data service or account is required.
+
 ### Read the release files online
 
 [All 64 files](https://groupofxg.github.io/toric-cy-fibration-catalogue/volumes.html?view=files) are indexed by release and collection. The browser requests the blocks needed for a record and checks them against the release manifest.
@@ -95,6 +105,9 @@ Extract the v1.0.0 core into a directory called archive. Put supplement-v1.1.0.z
 ```sh
 python tools/build_pages.py archive public
 python tools/add_layers.py public .
+git fetch --no-tags --depth=1 origin refs/heads/data/filters-v1.1.0
+python tools/install_query.py public
+node tests/verify_query.js public
 node tests/verify_web.js public
 python -m http.server 8000 --bind 127.0.0.1 --directory public
 ```

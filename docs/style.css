@@ -306,3 +306,62 @@ dl{margin:1.3rem 0}dt{font: .95rem/1.5 Consolas,monospace;color:var(--teal)}dd{m
 #volume-rows .hint{margin-bottom:0}
 #files #all-files td:first-child{max-width:14rem;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:620px){#files #all-files td:first-child{max-width:9.6rem}#release-list .scroll th:first-child{min-width:4.3rem}}
+
+/* Keep the same search layout and typography as the orientifold catalogue. */
+.catalogue .mast{min-height:4rem}
+.catalogue h1{margin-bottom:.75rem}
+.catalogue #lookup{margin:1rem 0 .75rem}
+.catalogue #banner{display:flex;gap:.25rem .65rem;flex-wrap:wrap;margin:.25rem 0 1rem}
+.catalogue #banner a{text-decoration:none}
+.catalogue #banner a:hover{text-decoration:underline}
+#filters{padding:.3rem 1.4rem 1.1rem;border:1px solid #d4dce1;border-radius:.3rem;background:#f7f9fa}
+#filters .fields{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.05rem 1.2rem}
+#filters label{min-width:0}
+#filters label input[type=checkbox]{width:auto;display:inline;vertical-align:middle}
+#filters .elliptic{grid-column:span 2}
+#filters #range-tip{margin:.15rem 0 .65rem}
+#filters details{border-top:1px solid var(--rule);padding:.68rem 0}
+#filters details summary{font-size:1rem}
+#filters .actions{margin:.55rem 0 0}
+#filters details[open] summary{font-weight:600}
+#filters details p{margin-bottom:.45rem}
+#filters summary span{font-weight:400}
+#examples{display:flex;align-items:baseline;flex-wrap:wrap;gap:.4rem 1rem;margin:.9rem 0 1.2rem}
+#results{scroll-margin-top:1rem;min-height:11rem}
+#jump{width:7.5rem;min-height:2.3rem}
+#ks-more{padding:.85rem 0;border-bottom:1px solid var(--rule);scroll-margin:1rem}
+#ks-more summary{font-size:1rem}
+#ks-info details{margin-bottom:1rem}
+#ks-info>.scroll{max-height:29rem}
+#ks-info tr.selected{background:var(--wash)}
+#ks-info h3{margin:.7rem 0}
+#certificate{border-top:1px solid var(--rule);margin-top:1.5rem;padding-top:1rem}
+#certificate pre{max-width:100%;overflow:auto}
+.excluded{color:#5e5266;font-weight:600}
+#notice{scroll-margin-top:1rem}
+@media(max-width:850px){
+ #filters .fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
+ .catalogue .modes{flex-wrap:wrap;gap:.3rem 1.1rem}
+ #filters{padding-inline:1rem}
+ #estimate{width:100%;margin:0}
+}
+@media(max-width:620px){
+ .catalogue .modes{gap:.25rem .5rem}
+ .catalogue .modes button{font-size:.88rem;min-height:2.6rem}
+ .catalogue #banner{font-size:.86rem;gap:.25rem .5rem}
+ #filters .fields{gap:.75rem}
+ #filters summary{line-height:1.4}
+ #filters label{font-size:.85rem}
+ #filters input,#filters select{font-size:.94rem;padding-inline:.42rem}
+ #filters{padding-inline:.75rem}
+ #filters .fields label:has([name=method]){grid-column:1/-1}
+ #filters .actions{gap:.65rem}
+ #pager{gap:.4rem}
+ #pager button{padding-inline:.55rem}
+ #pagenum{order:3;flex-basis:100%}
+ #examples{gap:.5rem 1rem}
+}
+@media(max-width:370px){
+ #filters .fields{grid-template-columns:1fr}
+ #filters .elliptic{grid-column:auto}
+}

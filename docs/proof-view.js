@@ -48,7 +48,7 @@ function proofHeader(s,{meta,sat,m,names,totals,bytes},wanted){
   '<p>'+meta.series+' · '+fmtInt(meta.candidates.length)+' candidates · '+fmtInt(m)+' decisions ('+fmtInt(sat)+' SAT, '+fmtInt(m-sat)+' UNSAT)</p>'+
   '<p class="hint">Each decision concerns its target set. An excluded exact singleton can still occur as part of a larger signature. '+
   (meta.series==='legacy'?'Some legacy decisions contain only a digest or a status. ':'')+
-  '<a href="?view=files#proofs">How to read the evidence</a></p>'+
+  '<a href="volumes.html?view=files#proofs">How to read the evidence</a></p>'+
   points('Ordered points',meta.points)+(meta.dual_vertices?points('Dual vertices',meta.dual_vertices):'')+
   '<details><summary>Projection matrices and base fans</summary>'+renderTable(['Label','Fiber','Matrix','Base rays'],meta.candidates.map(([q,f,mat,rays])=>[
   '<a href="?id='+s.id+'_q'+q+'" data-ks>q'+q+'</a>',F(f),'<code>'+html(JSON.stringify(mat))+'</code>','<code>'+html(JSON.stringify(rays))+'</code>']),'wrap-table')+'</details>'+

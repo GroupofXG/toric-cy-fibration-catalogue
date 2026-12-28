@@ -47,6 +47,11 @@ jobs:
           (cd public/data && sha256sum --quiet -c SHA256SUMS)
       - name: Check online records, tables and reference files
         run: node tests/verify_portal.js public
+      - name: Install and test cross-release search indexes
+        run: |
+          git fetch --no-tags --depth=1 origin refs/heads/data/filters-v1.1.0
+          python3 -B tools/install_query.py public
+          node tests/verify_query.js public
       - name: Compare every reconstructed TSV with the original
         run: |
           node tests/verify_web.js public 0 0 2 &
