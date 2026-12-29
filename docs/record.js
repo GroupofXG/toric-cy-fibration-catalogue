@@ -183,7 +183,7 @@ function recordShell(s){
   '<div class="tools" id="label-switch" hidden><label for="record-choice">Label</label><select id="record-choice"></select><button class="outline" id="older-q">Previous</button><button class="outline" id="newer-q">Next</button></div></div>'+
   '<nav class="record-links" aria-label="Record sections">'+panels.map(k=>sectionLink(k)).join('')+'</nav>'+
   '<div id="proof-intro" role="status">Checking FRST status…</div>'+
-  '<section data-panel="frst" id="frst-block"><div id="frst-contents"></div>'+
+  '<section data-panel="frst" id="frst-block"><div id="frst-transfer"></div><div id="frst-contents"></div>'+
   '<div id="build-alternative" hidden><button id="construct">Construct and check FRST</button></div><div id="build-output" aria-live="polite"></div></section>'+
   '<section data-panel="polytope"><div id="ks-info">Reading vertices and candidate labels…</div></section>';
 }

@@ -47,7 +47,7 @@ function estimate(){
  const slotOnly=mode==='polys'&&!a.f&&statusMask(mode,a)===31&&!countsFilter(a);
  const indexed=proof||(simple&&(joined?(!geomFilter(a)||slotOnly):!extraFilter(a)&&mode==='rows'))||
    (mode==='census'&&fastCensus(a))||(mode==='pairs'&&fastPairs(a));
- $('estimate').textContent=a.cert==='scan'?'Original FRST batch · 200,870 projections on 118,026 polytopes':proof?'Searches 9,620 polytopes with certificates':indexed?
+ $('estimate').textContent=a.cert==='scan'?'Original FRST batch · 604,557 projections on 494,098 polytopes':proof?'Searches 9,620 polytopes with certificates':indexed?
   'Indexed count · results load by page':'Checks records in batches · narrow the Hodge range to reduce transfers';
  if(mode==='rows'&&(a.nc&&interval(a.nc)[1]===0||a.nr&&interval(a.nr)[1]===0&&!a.status))$('estimate').textContent='Choose Polytopes above to include slots with no realizable projection.';
  if(a.status==='all'&&mapFilter(a))$('estimate').textContent='Map properties apply only to realizable projections.';
@@ -119,7 +119,7 @@ function setup(data){
 }
 function launch(){
  if(worker)worker.terminate();
- worker=new Worker('worker.js?v=1.5');
+ worker=new Worker('worker.js?v=1.6');
  worker.onmessage=({data})=>{
   if(data.kind==='ready'){
    if(!info)setup(data);else if(job)worker.postMessage(job);
@@ -464,7 +464,7 @@ document.addEventListener('click',e=>{
  if(b.id==='copyR')copy(b,JSON.stringify(r.fan));
  if(b.id==='tex')copy(b,'\\begin{pmatrix}'+r.matrix.map(row=>row.join(' & ')).join(' \\\\ ')+'\\end{pmatrix}');
  if(b.id==='geojson')copy(b,JSON.stringify({synthetic:demo,id:rowID(r),projection_matrix:r.matrix,base_rays:r.fan}));
- if(b.id==='json')download(polyID(r)+'.json',JSON.stringify({version:info.version,synthetic:demo,polytope:detailState.geo,original_FRST:detailState.original?{source:originalPin,format:'Each witness is [decision, exact_signature, heights_for_points_1_to_n, maximal_cones]. Point 0 is the origin at height zero.',...detailState.original}:undefined,signature_scope:"reduced_FRST",pairs:allPairs(),id:polyID(r),selected:rowID(r),exact_signatures:allSets,projections:record.map(toJSON)},null,2),'application/json');
+ if(b.id==='json')download(polyID(r)+'.json',JSON.stringify({version:info.version,synthetic:demo,polytope:detailState.geo,original_FRST:detailState.original?{format:'Each witness is [decision, exact_signature, heights_for_points_1_to_n, maximal_cones]. Point 0 is the origin at height zero.',...detailState.original}:undefined,signature_scope:"reduced_FRST",pairs:allPairs(),id:polyID(r),selected:rowID(r),exact_signatures:allSets,projections:record.map(toJSON)},null,2),'application/json');
 });
 window.onpopstate=restore;
 const yes=v=>v?'<span class="flat">Yes</span>':'No';
