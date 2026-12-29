@@ -47,7 +47,8 @@ function estimate(){
  const slotOnly=mode==='polys'&&!a.f&&statusMask(mode,a)===31&&!countsFilter(a);
  const indexed=proof||(simple&&(joined?(!geomFilter(a)||slotOnly):!extraFilter(a)&&mode==='rows'))||
    (mode==='census'&&fastCensus(a))||(mode==='pairs'&&fastPairs(a));
- $('estimate').textContent=a.cert==='scan'?'Original FRST batch · 604,557 projections on 494,098 polytopes':proof?'Searches 9,620 polytopes with certificates':indexed?
+ $('estimate').textContent=a.cert==='scan'?(!scanUntil?'Checking new witness volumes…':
+  (scanStale?'Live index unavailable. Last checked coverage · ':'Original FRST archive · ')+num(scanCurrent.totals.labels)+' projections on '+num(scanCurrent.totals.poly)+' polytopes · '+num(scanCurrent.totals.signatures)+' witnesses'):proof?'Searches 9,620 polytopes with certificates':indexed?
   'Indexed count · results load by page':'Checks records in batches · narrow the Hodge range to reduce transfers';
  if(mode==='rows'&&(a.nc&&interval(a.nc)[1]===0||a.nr&&interval(a.nr)[1]===0&&!a.status))$('estimate').textContent='Choose Polytopes above to include slots with no realizable projection.';
  if(a.status==='all'&&mapFilter(a))$('estimate').textContent='Map properties apply only to realizable projections.';
@@ -114,15 +115,42 @@ function setup(data){
    $('parts').innerHTML=table(['File','Online','Slots','Projections','Transfer'],parts.map(s=>[partLink(s.path),'<a href="'+viewPart(s.path)+'">Browse →</a>',num(s.first)+' – '+num(s.last),num(s.rows),bytes(s.bytes)]));
   };
   $('volume').onchange();
+  readScanIndex();
  }
  restore();
 }
+async function readScanIndex(){
+ const snapshot=await refreshScan(info.shards);
+ const {labels,poly,signatures}=snapshot.totals;
+ const link=$('original-coverage');
+ if(link){
+  link.textContent='Original FRST witnesses · '+num(labels)+' projections'+(scanStale?' (cached coverage)':'');
+  link.title=num(poly)+' polytopes · '+num(signatures)+' nonempty exact signatures';
+ }
+ estimate();
+ return snapshot;
+}
+async function sendJob(req){
+ const target=worker;
+ if(!demo&&!req.id&&req.a.cert==='scan'){
+  const snapshot=await readScanIndex();
+  if(target!==worker||req!==job)return;
+  const extra=Object.keys(req.a).some(k=>!['h','status','cert'].includes(k));
+  if(req.mode==='census'||req.exact&&extra){
+   const n=info.shards.filter(s=>snapshot.byShard.has(s.path)&&relevant(s,req.a,req.mode)).reduce((n,s)=>n+s.bytesTotal,0);
+   if(n>80e6&&!window.confirm('This count can download '+bytes(n)+' of projection data. Continue?')){
+    job=null;$('progress').textContent='Choose a Hodge number to reduce the download.';return;
+   }
+  }
+  target.postMessage({...req,registry:snapshot.data});
+ }else target.postMessage(req);
+}
 function launch(){
  if(worker)worker.terminate();
- worker=new Worker('worker.js?v=1.6');
+ worker=new Worker('worker.js?v=1.7');
  worker.onmessage=({data})=>{
   if(data.kind==='ready'){
-   if(!info)setup(data);else if(job)worker.postMessage(job);
+   if(!info)setup(data);else if(job)sendJob(job);
   }else if(data.kind==='paused'){
    $('progress').innerHTML=num(data.hits)+' matches so far · '+bytes(data.used)+' read. <button id="resume" class="outline">Continue search</button> &nbsp; <button class="plain" id="cancel">Stop</button>';
    $('resume').onclick=()=>worker.postMessage({resume:true});
@@ -130,7 +158,10 @@ function launch(){
    if(!demo&&($('progress').textContent===''||data.i===1||data.i===data.n||data.i%5===0))$('progress').innerHTML=text(data.label||'File')+' '+num(data.i)+' of '+num(data.n)+(data.label==='Reading search index'?'':' · '+num(data.hits)+' matches so far')+' &nbsp; <button class="plain" id="cancel">Stop search</button>';
   }else{
    job=null;
-   if(data.kind==='results')renderResults(data);
+   if(data.kind==='results'){
+    renderResults(data);
+    if(scanStale&&criteria().cert==='scan')notify('The latest release list could not be checked. Results use the last available volumes. Reload to retry.');
+   }
    if(data.kind==='record')renderRecord(data);
     if(data.kind==='missing'){
      const candidate=new URLSearchParams(location.search).get('id');
@@ -163,7 +194,7 @@ function run(req){
  }
  if(req.id)$('detail').textContent='Opening record…';
  else $('progress').textContent='Searching…';
- if(restart)launch();else worker.postMessage(req);
+ if(restart)launch();else sendJob(req);
 }
 function validate(){
  const a=criteria();
@@ -310,7 +341,7 @@ function renderResults(data){
  $('share').disabled=false;current=data;const {rows,hits,more}=data;
  const a=criteria();
  const unit=mode==='polys'?'polytope':mode==='pairs'?'pair':mode==='sets'?'signature':
-  (mode==='rows'&&a.status==='excluded'?'excluded candidate':mode==='rows'&&a.status==='all'&&!mapFilter(a)?'candidate':'projection');
+  (mode==='rows'&&a.status==='excluded'?'excluded candidate':mode==='rows'&&a.status==='all'&&a.cert!=='scan'&&!mapFilter(a)?'candidate':'projection');
  $('heading').textContent=(more?'Matching '+unit+'s':num(hits)+' '+unit+(hits===1?'':'s'))+(demo?' · preview':'');
  $('progress').textContent='';$('csv').disabled=!rows.length;
  if(!rows.length){

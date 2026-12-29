@@ -10,17 +10,139 @@ const scanVolumes={
  'frst-vol-0001.zip':{index:'0e3aaefdfe637a709c714aba38fc02f76804e25ba2c8b1054bbea2d71d3ecf64',size:219217730,
   ranges:[[29,7109842,8166272],[30,6932622,7754198],[31,6709836,7264604]]}
 };
-for(const [file,v] of Object.entries(scanVolumes))for(const [h,first,last] of v.ranges){
- (originalIndex[h]??={files:[]}).files.push([first,last,file]);
+// Each coverage row stays within one core shard. Pre-release files for h=8
+// and volume 0001 span several shards, so retain their individual counts.
+const firstVolume='frst-vol-0001.zip';
+const firstRanges=[
+ [8,6,51428,44988,25683,51822],[8,51429,111846,44994,27305,53567],[8,111849,128165,13258,7423,16750],
+ [29,7109842,7312394,43980,39346,45080],[29,7312395,7544484,44733,40992,45405],
+ [29,7544494,7818012,44976,42249,45278],[29,7818019,8166272,45000,43429,45049],
+ [30,6932622,7160936,45000,40660,45916],[30,7160937,7419974,45000,41844,45424],
+ [30,7419976,7754198,45000,43226,45073],[31,6709836,6965806,44998,41559,45574],
+ [31,6965814,7264604,45000,42767,45227]
+];
+for(const [h,v] of Object.entries(originalIndex)){
+ if(+h!==8)firstRanges.push([+h,v.files[0][0],v.files.at(-1)[1],v.labels,v.poly,v.signatures]);
+}
+const scanBranch='data/frst-live-v1';
+const scanDigest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const scanNumber=x=>Number.isSafeInteger(x)&&x>=0;
+function scanRequire(ok){if(!ok)throw Error('Inconsistent FRST release index.')}
+function scanRegistry(data,shards){
+ const keys=['labels','poly','signatures','cones'],byH=new Map(),byShard=new Map(),volumes=new Map();
+ const totals={labels:0,poly:0,signatures:0},sums={labels:0,poly:0,signatures:0,cones:0};
+ function append([h,lo,hi,labels,poly,signatures],file){
+  if(!labels)return;
+  if(!byH.has(h))byH.set(h,[]);
+  byH.get(h).push({lo,hi,labels,poly,signatures,file});
+  totals.labels+=labels;totals.poly+=poly;totals.signatures+=signatures;
+ }
+ for(const r of firstRanges)append(r,[29,30,31].includes(r[0])?firstVolume:null);
+ if(data!==null){
+  scanRequire(data.version===1&&Array.isArray(data.volumes));
+  for(const v of data.volumes){
+   const f=v.name;
+   scanRequire(typeof f==='string'&&/^frst-vol-\d{4}\.zip$/.test(f)&&f>firstVolume&&!volumes.has(f));
+   scanRequire(scanDigest(v.index)&&scanDigest(v.sha256)&&scanNumber(v.bytes)&&v.bytes>0&&v.bytes<2**31&&Array.isArray(v.ranges));
+   const counts=[0,0,0];
+   for(const r of v.ranges){
+    scanRequire(Array.isArray(r)&&r.length===6&&r.every(scanNumber));
+    const [h,lo,hi,n,p,w]=r;
+    scanRequire(h>0&&h<1000&&lo>0&&lo<=hi&&p<=hi-lo+1&&p<=n&&p<=w&&(!n?(!p&&!w):p>0));
+    for(let i=0;i<3;i++)counts[i]+=r[i+3];
+    append(r,f);
+   }
+   for(const [i,key] of keys.entries()){
+    scanRequire(scanNumber(v[key])&&(i===3||counts[i]===v[key]));
+    sums[key]+=v[key];
+   }
+   volumes.set(f,{index:v.index,sha256:v.sha256,size:v.bytes,live:true});
+  }
+  for(const key of keys)scanRequire(scanNumber(data[key])&&data[key]===sums[key]);
+ }
+ const pos=new Map();
+ for(const ranges of byH.values())ranges.sort((a,b)=>a.lo-b.lo);
+ if(shards){
+  for(const s of shards){
+   const ranges=byH.get(s.h);
+   if(!ranges)continue;
+   let i=pos.get(s.h)||0;
+   const c={labels:0,poly:0,signatures:0};
+   while(i<ranges.length&&ranges[i].lo<=s.last){
+    const r=ranges[i];
+    scanRequire(r.lo>=s.first&&r.hi<=s.last&&(!i||r.lo>ranges[i-1].hi));
+    c.labels+=r.labels;c.poly+=r.poly;c.signatures+=r.signatures;i++;
+   }
+   scanRequire(c.labels<=s.rows);
+   if(c.labels)byShard.set(s.path,c);
+   pos.set(s.h,i);
+  }
+  for(const [h,ranges] of byH)scanRequire(pos.get(h)===ranges.length);
+ }
+ return {data,byH,byShard,volumes,totals};
+}
+let scanCurrent=scanRegistry(null),scanPending,scanUntil=0,scanStale=false;
+function scanRange(h,slot){
+ const list=scanCurrent.byH.get(h);
+ if(!list)return;
+ let l=0,r=list.length;
+ while(l<r){
+  const mid=(l+r)>>1,it=list[mid];
+  if(slot<it.lo)r=mid;
+  else if(slot>it.hi)l=mid+1;
+  else return it;
+ }
+}
+async function scanFetch(path,hash){
+ const live=!hash;
+ const urls=[rawRoot+scanBranch+'/'+path+(live?'?t='+Math.floor(Date.now()/300000):''),
+  publicAPI+path+'?ref='+encodeURIComponent(scanBranch)];
+ let error;
+ for(const url of urls){
+  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),live?4500:12000);
+  try{
+   const res=await fetch(url,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',signal:abort.signal,
+    headers:url.startsWith(publicAPI)?{Accept:'application/vnd.github.raw+json'}:{}});
+   if(!res.ok)throw Error('Release index unavailable (HTTP '+res.status+').');
+   const buf=await res.arrayBuffer();
+   if(hash)await verifiedBytes(buf,hash);
+   return JSON.parse(new TextDecoder().decode(buf));
+  }catch(e){error=e}finally{clearTimeout(timer)}
+ }
+ throw error;
+}
+// The main thread shares the same checked snapshot with every search worker.
+// A temporary outage leaves the last usable snapshot and the pinned data intact.
+async function refreshScan(shards){
+ if(Date.now()<scanUntil)return scanCurrent;
+ if(scanPending)return scanPending;
+ scanPending=(async()=>{
+  try{
+   const next=scanRegistry(await scanFetch('registry.json'),shards);
+   for(const [name,vol] of scanCurrent.volumes)scanRequire(next.volumes.get(name)?.index===vol.index);
+   scanCurrent=next;
+   for(const [name,vol] of next.volumes)scanVolumes[name]=vol;
+   scanStale=false;
+  }catch{scanStale=true}
+  scanUntil=Date.now()+(scanStale?30000:300000);
+  scanPending=null;
+  return scanCurrent;
+ })();
+ return scanPending;
 }
 const scanMeta=new Map();
 async function scanMember(s){
  const file=s.block[2],spec=scanVolumes[file];
  if(!spec)return s.block;
  if(!scanMeta.has(file)){
-  const r=await catalogueFetch(file+'.json');
-  if(!r.ok)throw Error('The release index could not be loaded.');
-  const data=JSON.parse(new TextDecoder().decode(await verifiedBytes(await r.arrayBuffer(),spec.index)));
+  let data;
+  if(spec.live)data=await scanFetch(file+'.json',spec.index);
+  else{
+   const r=await catalogueFetch(file+'.json');
+   if(!r.ok)throw Error('The release index could not be loaded.');
+   data=JSON.parse(new TextDecoder().decode(await verifiedBytes(await r.arrayBuffer(),spec.index)));
+  }
+  if(spec.sha256)scanRequire(data.sha256===spec.sha256);
   if(data.name!==file||data.bytes!==spec.size)throw Error('Unexpected release volume.');
   scanMeta.set(file,data);
  }
@@ -28,6 +150,7 @@ async function scanMember(s){
  const row=scanMeta.get(file).index[h].files.find(([lo,hi])=>lo<=slot&&slot<=hi);
  if(!row)throw Error('No member for this slot.');
  const [lo,hi,path,offset,n,sha]=row;
+ scanRequire(scanNumber(lo)&&scanNumber(hi)&&scanDigest(sha)&&typeof path==='string'&&/^frst-\d{3}-\d{8,9}\.jsonl\.gz$/.test(path));
  if(!Number.isSafeInteger(offset)||!Number.isSafeInteger(n)||offset<0||n<=0||offset+n>spec.size)throw Error('Invalid byte range.');
  return [lo,hi,path,n,sha,file,offset];
 }
@@ -90,6 +213,8 @@ async function releaseMember(file,start,bytes,hash,source,local){
  return verifiedBytes(raw,hash);
 }
 function originalBlock(s){
+ const r=scanRange(s.id.h,s.id.slot);
+ if(r?.file)return [r.lo,r.hi,r.file];
  return originalIndex[s.id.h]?.files.find(([lo,hi])=>lo<=s.id.slot&&s.id.slot<=hi);
 }
 let lastOriginal;
@@ -109,6 +234,7 @@ async function originalRows([lo,hi,file,bytes,sum,volume,start],source,local){
  const text=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
  const rows=new Map();
  for(const line of text.trimEnd().split('\n')){
+  if(!/^[0-9,\[\]"-]+$/.test(line))throw Error('Unexpected witness encoding.');
   const [slot,points,witnesses]=JSON.parse(line);
   if(rows.has(slot)||slot<lo||slot>hi)throw Error('Inconsistent witness index.');
   rows.set(slot,{points,witnesses});

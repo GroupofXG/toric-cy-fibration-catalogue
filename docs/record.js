@@ -77,7 +77,14 @@ async function ksStart(s){
   const i=g?.geometry.findIndex(({row:[,k,n]})=>k<=s.id.slot&&s.id.slot<k+n)??-1;
   if(i<0)throw Error('No polytope at this slot. Check the Hodge number and slot.');
   s.geometry=g.geometry[i];s.candidates=g.candidates[i];s.cert=ksRegistry.certs.get(s.key);s.ready=true;
-  if(s.r&&!s.cert)s.block=originalBlock(s);
+  if(s.r&&!s.cert){
+   s.block=originalBlock(s);
+   if(!s.block){
+    await readScanIndex();
+    if(s!==detailState)return;
+    s.block=originalBlock(s);
+   }
+  }
   if(s.r){proofSummary(s);revealProof(s)}
   readKS(s);
  }catch(e){
@@ -169,7 +176,7 @@ function revealProof(s){
  }else if(ex){
   readExample(s,ex);
  }else if(s.r){
-  $('frst-contents').innerHTML='<h3>Reduced FRST · q'+s.r.q+'</h3><p>The original arrays for this record are not in the public batches yet. A new witness is being constructed from the public geometry.</p>';
+  $('frst-contents').innerHTML='<h3>Reduced FRST · q'+s.r.q+'</h3><p>'+(scanStale?'The current release list could not be checked. Reload to retry.':'The original arrays for this record are not in the published volumes yet.')+' A new witness is being constructed from the public geometry.</p>';
   buildWitness(s);
  }else{
   $('frst-contents').innerHTML='<h3>FRST decision</h3><p>'+(s.id.q===undefined?(s.geo.candidate_count?'All candidates are excluded.':'No candidate to test.'):'The candidate table records the exclusion of q'+s.id.q+'. No separate obstruction proof is included in this release.')+'</p>';

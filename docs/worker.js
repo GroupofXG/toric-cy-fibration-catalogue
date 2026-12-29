@@ -1,6 +1,6 @@
 'use strict';
 importScripts('network.js?v=1.1.1','config.js?v=1.1.1','model.js?v=1.3','codec.js?v=1.1.1');
-importScripts('reader.js?v=1.2','vendor/xz-decompress.js','ks-codec.js?v=1.3','joined.js?v=1.3','original.js?v=1.6');
+importScripts('reader.js?v=1.2','vendor/xz-decompress.js','ks-codec.js?v=1.3','joined.js?v=1.3','original.js?v=1.7');
 let base,manifest,resume;
 async function extension(path){
  const res=await catalogueFetch(new URL(path,base));
@@ -110,6 +110,43 @@ async function summarize(mode,a){
  }else return null;
  return out;
 }
+// The first page and deep links need only the shards containing the visible rows.
+function scanSummary(mode,a){
+ const key=({rows:'labels',polys:'poly',sets:'signatures'})[mode];
+ if(!key||Object.keys(a).some(k=>k!=='h'))return null;
+ const out=new Map();
+ out.byShard=new Map();
+ for(const s of manifest.shards){
+  if(!within(s.h,a.h))continue;
+  const n=scanCurrent.byShard.get(s.path)?.[key]||0;
+  if(n)out.set(s.h,(out.get(s.h)||0)+n);
+  out.byShard.set(s.path,n);
+ }
+ return out;
+}
+// Once all originals are published, the core histograms also work for a
+// filtered search after removing the separate supplementary series once.
+async function completeScanCounts(mode,a){
+ if(!['rows','pairs'].includes(mode)||scanCurrent.totals.labels!==manifest.totals.projections-17557)return null;
+ const counts=await summarize(mode,a);
+ if(!counts)return null;
+ const positives=await jsonIndex('positives');
+ for(const lines of positives){
+  const group=lines.map(([line,degree,reason,pair])=>Object.assign(parseRow(line),{degree,reason,pair}));
+  const {h,slot}=group[0];
+  if(!within(h,a.h))continue;
+  const n=[...matches(group,mode,a)].length;
+  if(!n)continue;
+  const total=counts.get(h)-n;
+  if(total<0||!Number.isSafeInteger(total))throw Error('Invalid scan count.');
+  if(total)counts.set(h,total);else counts.delete(h);
+  if(counts.byShard){
+   const s=manifest.shards.find(s=>s.h===h&&s.first<=slot&&slot<=s.last);
+   counts.byShard.set(s.path,counts.byShard.get(s.path)-n);
+  }
+ }
+ return counts;
+}
 async function search({mode,a,id,offset,limit,exact,scan}){
  const totals=new Map(),rows=[];
  let hits=0,idx=0,used=0,checkpoint=24e6;
@@ -135,12 +172,12 @@ async function search({mode,a,id,offset,limit,exact,scan}){
   return finish();
  }
  const narrow=!!a.h&&manifest.shards.filter(s=>within(s.h,a.h)).length<=4;
- const summary=(!scan&&!demo&&!id&&!(narrow&&mode==='rows'&&!fastCensus(a)))?await summarize(mode,a):null;
+ const summary=scan?(scanSummary(mode,a)||await completeScanCounts(mode,a)):(!demo&&!id&&!(narrow&&mode==='rows'&&!fastCensus(a)))?await summarize(mode,a):null;
  const count=summary?[...summary.values()].reduce((x,y)=>x+y,0):null;
  if(summary&&count<=offset){hits=count;return finish()}
  const join=(!lazyMeta&&!demo&&!id&&(mode==='polys'||extraFilter(a)))?await gates(a):null;
  const filter=!scan&&join&&!narrow&&physicsFilter(a)&&mode!=='sets'?await physicalCounts(a):summary;
- const chunks=manifest.shards.filter(s=>(!scan||originalIndex[s.h]?.files.some(([lo,hi])=>lo<=s.last&&hi>=s.first))&&(!filter||filter.has(s.h)&&filter.byShard?.get(s.path)!==0)&&(!join||join.canMatch(s))&&relevant(s,a,mode)&&(!id||id.slot>=s.first&&id.slot<=s.last));
+ const chunks=manifest.shards.filter(s=>(!scan||scanCurrent.byShard.has(s.path))&&(!filter||filter.has(s.h)&&filter.byShard?.get(s.path)!==0)&&(!join||join.canMatch(s))&&relevant(s,a,mode)&&(!id||id.slot>=s.first&&id.slot<=s.last));
  if(!summary&&chunks.length<=(join?4:9))exact=true;
  const unfiltered=!scan&&mode==='rows'&&Object.keys(a).every(k=>k==='h')&&!demo;
  let active,check;
@@ -152,7 +189,7 @@ async function search({mode,a,id,offset,limit,exact,scan}){
    }
    return false;
   }
-  if(scan&&(!originalIndex[group[0].h].files.some(([lo,hi])=>lo<=group[0].slot&&group[0].slot<=hi)||scan.has(polyID(group[0]))))return false;
+  if(scan&&(!scanRange(group[0].h,group[0].slot)||scan.has(polyID(group[0]))))return false;
   const meta=check?.(group[0]);
   if(check&&!meta)return false;
   const found=mode==='polys'?group.filter(r=>match(r,a)):[];
@@ -187,7 +224,7 @@ async function search({mode,a,id,offset,limit,exact,scan}){
    }
    if(skip)continue;
    const n=summary.byShard?.get(s.path);
-   if(n&&hits+n<=offset){hits+=n;continue}
+   if(n!==undefined&&hits+n<=offset){hits+=n;continue}
   }
   if(!summary&&unfiltered&&hits+s.rows<=offset){hits+=s.rows;continue}
   if(!id&&!exact&&mode!=='census'&&used>=checkpoint){
@@ -234,8 +271,10 @@ async function queryWithArchive(data){
  if(demo||data.id||data.a.cert!=='scan')return handle(data);
  const {cert,...a}=data.a;
  if(a.status==='excluded'||a.method||a.decisions)return postMessage({kind:'results',rows:[],hits:0,more:false});
+ delete a.status;
+ scanCurrent=scanRegistry(data.registry??null,manifest.shards);
  const {certs}=await ks();
- return search({...data,a,exact:true,scan:certs});
+ return search({...data,a,scan:certs});
 }
 onmessage=({data})=>{
  if(data.resume){if(resume)resume();resume=null;return}
