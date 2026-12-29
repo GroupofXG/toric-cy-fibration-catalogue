@@ -3,8 +3,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Toric Calabi–Yau fibration catalogue</title>
 <meta name="description" content="Search toric genus-one fibrations and compare common Calabi–Yau, full FRST and reduced FRST realizations. Inspect matrices, base fans and reduced signatures.">
-<link rel="stylesheet" href="style.css?v=1.4"><link rel="icon" href="mark.svg">
-<script defer src="network.js?v=1.1.1"></script><script defer src="config.js?v=1.1.1"></script><script defer src="model.js?v=1.3"></script><script defer src="codec.js?v=1.1.1"></script><script defer src="reader.js?v=1.2"></script><script defer src="proof-view.js?v=1.4"></script><script defer src="evidence.js?v=1.4"></script><script defer src="record.js?v=1.4"></script><script defer src="catalogue.js?v=1.4"></script>
+<link rel="stylesheet" href="style.css?v=1.5"><link rel="icon" href="mark.svg">
+<script defer src="network.js?v=1.1.1"></script><script defer src="config.js?v=1.1.1"></script><script defer src="model.js?v=1.3"></script><script defer src="codec.js?v=1.1.1"></script><script defer src="reader.js?v=1.2"></script><script defer src="proof-view.js?v=1.5"></script><script defer src="evidence.js?v=1.5"></script><script defer src="original.js?v=1.5"></script><script defer src="record.js?v=1.5"></script><script defer src="catalogue.js?v=1.5"></script>
 </head><body class="catalogue">
 <header><div class="wrap mast"><a class="mark" href="./"><img alt="" src="mark.svg" width="34" height="34">CY Fibrations</a><nav><a href="volumes.html?view=files">Release files</a><a href="tables.html">Data tables</a><a href="paper.html">Paper results</a><a href="guide.html">Field guide</a><a href="./#data" id="nav-data">Downloads</a><a href="https://github.com/GroupofXG/toric-cy-fibration-catalogue">GitHub ↗</a></nav></div></header>
 <main class="wrap">
@@ -31,7 +31,7 @@
 <label class="set-field" hidden>Signature size<input type="number" min="0" name="length" placeholder="Any, including 0"></label>
 <label>Vertices<input name="nv" data-range maxlength="8" placeholder="e.g. 8..12"></label>
 <label>Realizable projections per polytope<input name="nr" data-range maxlength="8" placeholder="e.g. 2.."></label>
-<label>Supplementary certificate<select name="cert"><option value="">Any</option><option value="with">With certificate</option><option value="legacy">Legacy series</option><option value="recovered">Recovered series</option><option value="supplement">Supplement series</option></select></label>
+<label>FRST evidence<select name="cert"><option value="">Any</option><option value="scan">Original scan witnesses</option><option value="with">Supplementary certificates</option><option value="legacy">Legacy series</option><option value="recovered">Recovered series</option><option value="supplement">Supplement series</option></select></label>
 </div>
 <div id="set-fields" class="actions" hidden>
 <label><input type="checkbox" name="allflat" value="1"> All members flat</label>
@@ -92,7 +92,8 @@
 <a href="?view=polys&amp;method=UNSAT_AT_LEAST_SIGNATURE_NEW_QUOTIENT_FAN_RAY">New quotient fan ray</a>
 <a href="?h=7..13&amp;rank=2&amp;flat=1">Flat maps with MW rank 2</a>
 <a href="?view=pairs&amp;k3=1&amp;elliptic=1">Elliptic pairs with a common K3</a>
-<a href="?id=P6_K3842_q0#certificate">FRST witness</a>
+<a href="?cert=scan">Original FRST witnesses</a>
+<a href="?id=P13_K4658_q5#certificate">Ten witnesses for q5</a>
 <a href="?id=P7_K5_q1#certificate">Exclusion proof</a></p>
 <div id="results">
 <div class="line"><h2 id="heading">Results</h2><div class="tools"><button class="plain" id="share">Copy search link</button><button class="plain" id="csv">Export page ↓</button></div></div>

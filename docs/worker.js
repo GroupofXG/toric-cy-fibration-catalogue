@@ -1,6 +1,6 @@
 'use strict';
 importScripts('network.js?v=1.1.1','config.js?v=1.1.1','model.js?v=1.3','codec.js?v=1.1.1');
-importScripts('reader.js?v=1.2','vendor/xz-decompress.js','ks-codec.js?v=1.3','joined.js?v=1.3');
+importScripts('reader.js?v=1.2','vendor/xz-decompress.js','ks-codec.js?v=1.3','joined.js?v=1.3','original.js?v=1.5');
 let base,manifest,resume;
 async function extension(path){
  const res=await catalogueFetch(new URL(path,base));
@@ -110,7 +110,7 @@ async function summarize(mode,a){
  }else return null;
  return out;
 }
-async function search({mode,a,id,offset,limit,exact}){
+async function search({mode,a,id,offset,limit,exact,scan}){
  const totals=new Map(),rows=[];
  let hits=0,idx=0,used=0,checkpoint=24e6;
  function finish(more=false){
@@ -125,14 +125,14 @@ async function search({mode,a,id,offset,limit,exact}){
   return finish();
  }
  const narrow=!!a.h&&manifest.shards.filter(s=>within(s.h,a.h)).length<=4;
- const summary=(!demo&&!id&&!(narrow&&mode==='rows'&&!fastCensus(a)))?await summarize(mode,a):null;
+ const summary=(!scan&&!demo&&!id&&!(narrow&&mode==='rows'&&!fastCensus(a)))?await summarize(mode,a):null;
  const count=summary?[...summary.values()].reduce((x,y)=>x+y,0):null;
  if(summary&&count<=offset){hits=count;return finish()}
  const join=(!demo&&!id&&(mode==='polys'||extraFilter(a)))?await gates(a):null;
- const filter=join&&!narrow&&physicsFilter(a)&&mode!=='sets'?await physicalCounts(a):summary;
- const chunks=manifest.shards.filter(s=>(!filter||filter.has(s.h)&&filter.byShard?.get(s.path)!==0)&&(!join||join.canMatch(s))&&relevant(s,a,mode)&&(!id||id.slot>=s.first&&id.slot<=s.last));
+ const filter=!scan&&join&&!narrow&&physicsFilter(a)&&mode!=='sets'?await physicalCounts(a):summary;
+ const chunks=manifest.shards.filter(s=>(!scan||originalIndex[s.h]?.files.some(([lo,hi])=>lo<=s.last&&hi>=s.first))&&(!filter||filter.has(s.h)&&filter.byShard?.get(s.path)!==0)&&(!join||join.canMatch(s))&&relevant(s,a,mode)&&(!id||id.slot>=s.first&&id.slot<=s.last));
  if(!summary&&chunks.length<=(join?4:9))exact=true;
- const unfiltered=mode==='rows'&&Object.keys(a).every(k=>k==='h')&&!demo;
+ const unfiltered=!scan&&mode==='rows'&&Object.keys(a).every(k=>k==='h')&&!demo;
  let active,check;
  function consume(group,s){
   if((id||mode==='pairs')&&active?.pairs)active.pairs(group);
@@ -142,6 +142,7 @@ async function search({mode,a,id,offset,limit,exact}){
    }
    return false;
   }
+  if(scan&&(!originalIndex[group[0].h].files.some(([lo,hi])=>lo<=group[0].slot&&group[0].slot<=hi)||scan.has(polyID(group[0]))))return false;
   const meta=check?.(group[0]);
   if(check&&!meta)return false;
   const found=mode==='polys'?group.filter(r=>match(r,a)):[];
@@ -149,6 +150,7 @@ async function search({mode,a,id,offset,limit,exact}){
   const results=mode!=='polys'?matches(group,mode,a):first?
    [{meta,q:first.q,code:(first.f-1)+16*(first.reason+1),matches:found.length}]:[];
   for(const x of results){
+   if(scan&&mode==='sets'&&!x.qs.length)continue;
    if(meta)x.meta=meta;
    if(mode==='census'){
     const r=x.r;
@@ -218,7 +220,14 @@ async function search({mode,a,id,offset,limit,exact}){
  finish();
 }
 const report=e=>postMessage({kind:'error',message:e.message});
+async function queryWithArchive(data){
+ if(demo||data.id||data.a.cert!=='scan')return handle(data);
+ const {cert,...a}=data.a;
+ if(a.status==='excluded'||a.method||a.decisions)return postMessage({kind:'results',rows:[],hits:0,more:false});
+ const {certs}=await ks();
+ return search({...data,a,exact:true,scan:certs});
+}
 onmessage=({data})=>{
  if(data.resume){if(resume)resume();resume=null;return}
- (data.init?init():handle(data)).catch(report);
+ (data.init?init():queryWithArchive(data)).catch(report);
 };

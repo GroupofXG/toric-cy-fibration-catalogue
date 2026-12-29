@@ -47,7 +47,7 @@ function estimate(){
  const slotOnly=mode==='polys'&&!a.f&&statusMask(mode,a)===31&&!countsFilter(a);
  const indexed=proof||(simple&&(joined?(!geomFilter(a)||slotOnly):!extraFilter(a)&&mode==='rows'))||
    (mode==='census'&&fastCensus(a))||(mode==='pairs'&&fastPairs(a));
- $('estimate').textContent=proof?'Searches 9,620 polytopes with certificates':indexed?
+ $('estimate').textContent=a.cert==='scan'?'Original FRST batch · 200,870 projections on 118,026 polytopes':proof?'Searches 9,620 polytopes with certificates':indexed?
   'Indexed count · results load by page':'Checks records in batches · narrow the Hodge range to reduce transfers';
  if(mode==='rows'&&(a.nc&&interval(a.nc)[1]===0||a.nr&&interval(a.nr)[1]===0&&!a.status))$('estimate').textContent='Choose Polytopes above to include slots with no realizable projection.';
  if(a.status==='all'&&mapFilter(a))$('estimate').textContent='Map properties apply only to realizable projections.';
@@ -57,9 +57,14 @@ function parseId(s){
  const m=demo?/^EX0*([1-9]\d{0,5})(?:_q(\d+))?$/i.exec(s):/^P([1-9]\d{0,2})_K([1-9]\d{0,8})(?:_q(\d{1,5}))?$/i.exec(s);
  if(m)return {h:demo?null:+m[1],slot:+m[demo?1:2],q:m[demo?2:3]===undefined?undefined:+m[demo?2:3]};
 }
+function clearDetail(){
+ const cert=$('certificate');
+ if(cert&&$('detail').contains(cert))$('record').appendChild(cert);
+ $('detail').replaceChildren();
+}
 function resetContent(){
  $('progress').textContent='';$('pageline').hidden=true;$('csv').disabled=true;
- $('table').replaceChildren();$('heading').textContent='Results';$('detail').replaceChildren();notify();
+ $('table').replaceChildren();$('heading').textContent='Results';clearDetail();notify();
 }
 const relative=path=>new URL(path,new URL(self.CATALOGUE_MANIFEST,location.href)).href;
 function viewPart(path){return 'tables.html?part='+encodeURIComponent(path.split('/').pop().split('.')[0])}
@@ -114,7 +119,7 @@ function setup(data){
 }
 function launch(){
  if(worker)worker.terminate();
- worker=new Worker('worker.js?v=1.3');
+ worker=new Worker('worker.js?v=1.5');
  worker.onmessage=({data})=>{
   if(data.kind==='ready'){
    if(!info)setup(data);else if(job)worker.postMessage(job);
@@ -142,7 +147,7 @@ function launch(){
  worker.postMessage({init:true});
 }
 function fail(message){
- job=null;$('progress').textContent='';$('detail').replaceChildren();notify(message);
+ job=null;$('progress').textContent='';clearDetail();notify(message);
 }
 function run(req){
  const restart=!!job;job=req;resetContent();closeRecord();selected=null;record=[];current=null;
@@ -162,6 +167,9 @@ function run(req){
 }
 function validate(){
  const a=criteria();
+ if(a.cert==='scan'&&(a.method||a.decisions||a.status==='excluded')){
+  notify('Original witnesses cover realizable projections. Clear the supplementary decision filters and select realizable projections.');return false;
+ }
  for(const el of form.querySelectorAll('input[data-range]')){
   const s=a[el.name];if(!s)continue;
   if(!/^(?:\d+(?:\.\.\d*)?|\.\.\d+)$/.test(s)||interval(s)[1]<interval(s)[0]){
@@ -235,12 +243,16 @@ const baseLabel=r=>r.smooth?'Smooth':'Singular';
 const alg=r=>r.algebra===null?'—':r.algebra==='0'?'None':text(r.algebra).replace(/([A-G])(\d+)/g,'$1<sub>$2</sub>').replace(/\^(\d+)/g,'<sup>$1</sup>').replaceAll('+',' ⊕ ');
 const mw=r=>[(r.rank?'ℤ'+(r.rank>1?'<sup>'+r.rank+'</sup>':''):''),...r.torsion.map(n=>'ℤ/'+text(n))].filter(Boolean).join(' ⊕ ')||'0';
 const wind=w=>'<span class="winds">('+w.join(', ')+')</span>';
-const rowsTable=(data,active=-1,geom=[])=>table(['Projection',hodge,'Fiber',...(geom.some(x=>x)?['Vertices','Realizable','Certificate']:[]),'Flatness','Section','Base','Rays','MW','Nonabelian','K3 dirs.','Reduced sets'],data.map((r,i)=>[link(r),r.h+', '+r.j,F(r),...(geom[i]?[geom[i].v,geom[i].nr,proofLink(geom[i],r.q)]:[]),cond(r),sectionOf(r),baseLabel(r),r.rays,mw(r),alg(r),r.winds.length,num(r.sets.length)]),active);
+const rowsTable=(data,active=-1,geom=[])=>table(['Projection',...(userParams().get('cert')==='scan'?['FRST']:[]),hodge,'Fiber',...(geom.some(x=>x)?['Vertices','Realizable',...(userParams().get('cert')==='scan'?[]:['Certificate'])]:[]),'Flatness','Section','Base','Rays','MW','Nonabelian','K3 dirs.','Reduced sets'],data.map((r,i)=>[link(r),...(userParams().get('cert')==='scan'?['<a href="?id='+rowID(r)+'#certificate">'+num(r.sets.length)+' '+(r.sets.length===1?'witness':'witnesses')+'</a>']:[]),r.h+', '+r.j,F(r),...(geom[i]?[geom[i].v,geom[i].nr,...(userParams().get('cert')==='scan'?[]:[proofLink(geom[i],r.q)])]:[]),cond(r),sectionOf(r),baseLabel(r),r.rays,mw(r),alg(r),r.winds.length,num(r.sets.length)]),active);
 function pairUrl(r,b){
  const p=new URLSearchParams(location.search);
  p.delete('members');p.delete('proof');p.delete('decision');p.set('id',polyID(r));p.set('contains',[r.q,b.q].join(','));return '?'+p;
 }
 function proofLink(z,q){
+ if(userParams().get('cert')==='scan'&&z){
+  const id=polyID(z)+(q===undefined?'':'_q'+q);
+  return '<a href="?id='+id+'#certificate">Original FRST</a>';
+ }
  if(!z?.proof)return '—';
  const p=userParams();p.set('id',polyID(z));
  for(const key of ['members','contains','proof'])p.delete(key);
@@ -452,7 +464,7 @@ document.addEventListener('click',e=>{
  if(b.id==='copyR')copy(b,JSON.stringify(r.fan));
  if(b.id==='tex')copy(b,'\\begin{pmatrix}'+r.matrix.map(row=>row.join(' & ')).join(' \\\\ ')+'\\end{pmatrix}');
  if(b.id==='geojson')copy(b,JSON.stringify({synthetic:demo,id:rowID(r),projection_matrix:r.matrix,base_rays:r.fan}));
- if(b.id==='json')download(polyID(r)+'.json',JSON.stringify({version:info.version,synthetic:demo,signature_scope:"reduced_FRST",pairs:allPairs(),id:polyID(r),selected:rowID(r),exact_signatures:allSets,projections:record.map(toJSON)},null,2),'application/json');
+ if(b.id==='json')download(polyID(r)+'.json',JSON.stringify({version:info.version,synthetic:demo,polytope:detailState.geo,original_FRST:detailState.original?{source:originalPin,format:'Each witness is [decision, exact_signature, heights_for_points_1_to_n, maximal_cones]. Point 0 is the origin at height zero.',...detailState.original}:undefined,signature_scope:"reduced_FRST",pairs:allPairs(),id:polyID(r),selected:rowID(r),exact_signatures:allSets,projections:record.map(toJSON)},null,2),'application/json');
 });
 window.onpopstate=restore;
 const yes=v=>v?'<span class="flat">Yes</span>':'No';

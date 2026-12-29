@@ -22,7 +22,7 @@ function openProof(wanted,scroll){
  if(s.worker)return;
  const worker=new Worker('proof-worker.js?v=1.4');
  s.worker=worker;
- updateLocation({proof:1});
+ if(!s.inline)updateLocation({proof:1});
  box.innerHTML='<h2>Supplementary certificate · '+s.id+'</h2><p role="status">Checking and indexing '+fmtInt(s.block.row[4])+' decisions…</p>';
  function problem(message){
   worker.terminate();s.worker=null;
@@ -63,7 +63,8 @@ function proofHeader(s,{meta,sat,m,names,totals,bytes},wanted){
  byId('proof-save').onclick=()=>s.worker.postMessage({type:'save'});
  s.select=(page,id=null,prefer=false)=>{
   byId('proof-body').replaceChildren();
-  updateLocation({decision:null});
+  s.auto=s.inline&&prefer;
+  if(!s.auto)updateLocation({decision:null});
   s.worker.postMessage({type:'select',kind:byId('proof-kind').value,label:byId('proof-q').value,route:byId('proof-route').value,page,wanted:id,prefer});
  };
  byId('find-proof').onsubmit=e=>{
@@ -123,7 +124,7 @@ function proofDetail(s,{i,id,q,name,count,page,step,body}){
   if(+btn.dataset.decision===i)btn.setAttribute('aria-current','true');else btn.removeAttribute('aria-current');
  }
  const url='?id='+s.id+(s.q===undefined?'':'_q'+s.q)+'&amp;decision='+id+'#certificate';
- updateLocation({decision:id});
+ if(!s.auto||s.scroll)updateLocation({decision:id});
  let explanation;
  try{explanation=proofFields(s,q,name,body,count<=step)}
  catch{explanation='<p>The decision is available in its original representation below.</p>'}
