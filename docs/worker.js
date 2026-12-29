@@ -1,6 +1,6 @@
 'use strict';
 importScripts('network.js?v=1.1.1','config.js?v=1.1.1','model.js?v=1.3','codec.js?v=1.1.1');
-importScripts('reader.js?v=1.2','vendor/xz-decompress.js','ks-codec.js?v=1.3','joined.js?v=1.3','original.js?v=1.7');
+importScripts('reader.js?v=1.2','vendor/xz-decompress.js','ks-codec.js?v=1.3','joined.js?v=1.3','original.js?v=1.8');
 let base,manifest,resume;
 async function extension(path){
  const res=await catalogueFetch(new URL(path,base));
@@ -140,9 +140,11 @@ async function completeScanCounts(mode,a){
   const total=counts.get(h)-n;
   if(total<0||!Number.isSafeInteger(total))throw Error('Invalid scan count.');
   if(total)counts.set(h,total);else counts.delete(h);
-  if(counts.byShard){
+  if(counts.byShard?.size){
    const s=manifest.shards.find(s=>s.h===h&&s.first<=slot&&slot<=s.last);
-   counts.byShard.set(s.path,counts.byShard.get(s.path)-n);
+   const previous=counts.byShard.get(s.path);
+   if(!Number.isSafeInteger(previous)||previous<n)throw Error('Inconsistent shard total.');
+   counts.byShard.set(s.path,previous-n);
   }
  }
  return counts;
@@ -163,11 +165,25 @@ async function search({mode,a,id,offset,limit,exact,scan}){
   }
   postMessage({kind:'results',joined:mode==='polys',rows:mode==='census'?[...totals.values()].sort((a,b)=>a.f-b.f):rows,hits,more});
  }
- if(!id&&!scan&&mode==='census'&&manifest.counts&&fastCensus(a)){
+ if(!id&&(!scan||scanCurrent.totals.labels===manifest.totals.projections-17557)&&mode==='census'&&manifest.counts&&fastCensus(a)){
   for(const [h,f,flat,smooth,co,nested,solo,n,degree,reason] of manifest.counts){
    if(!within(h,a.h)||(a.f&&+a.f!==f)||(a.flat&&+a.flat!==flat)||(a.smooth&&+a.smooth!==smooth)||(a.solo&&+a.solo!==solo))continue;
    if(a.section&&+a.section!==Number(degree===1)||a.degree&&+a.degree!==degree||a.reason&&+a.reason!==reason)continue;
    add(totals,f,n,flat,smooth,co,nested,solo);hits+=n;
+  }
+  if(scan){
+   // Start with the published histogram and remove the disjoint supplementary series.
+   for(const lines of await jsonIndex('positives')){
+    const group=lines.map(([line,degree,reason])=>Object.assign(parseRow(line),{degree,reason}));
+    for(const {r} of matches(group,mode,a)){
+     add(totals,r.f,-1,r.flat,r.smooth,+multi(r),+(r.winds.length>0),+single(r));
+     hits--;
+    }
+   }
+   for(const [f,t] of totals){
+    if(t.n<0)throw Error('Inconsistent scan histogram.');
+    if(!t.n)totals.delete(f);
+   }
   }
   return finish();
  }

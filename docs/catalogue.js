@@ -136,7 +136,10 @@ async function sendJob(req){
   const snapshot=await readScanIndex();
   if(target!==worker||req!==job)return;
   const extra=Object.keys(req.a).some(k=>!['h','status','cert'].includes(k));
-  if(req.mode==='census'||req.exact&&extra){
+  const {cert,status,...filters}=req.a;
+  const small=snapshot.totals.labels===info.totals.projections-17557&&
+    (['census','rows'].includes(req.mode)&&fastCensus(filters)||req.mode==='pairs'&&fastPairs(filters));
+  if(!small&&(req.mode==='census'||req.exact&&extra)){
    const n=info.shards.filter(s=>snapshot.byShard.has(s.path)&&relevant(s,req.a,req.mode)).reduce((n,s)=>n+s.bytesTotal,0);
    if(n>80e6&&!window.confirm('This count can download '+bytes(n)+' of projection data. Continue?')){
     job=null;$('progress').textContent='Choose a Hodge number to reduce the download.';return;
@@ -147,7 +150,7 @@ async function sendJob(req){
 }
 function launch(){
  if(worker)worker.terminate();
- worker=new Worker('worker.js?v=1.7');
+ worker=new Worker('worker.js?v=1.8');
  worker.onmessage=({data})=>{
   if(data.kind==='ready'){
    if(!info)setup(data);else if(job)sendJob(job);

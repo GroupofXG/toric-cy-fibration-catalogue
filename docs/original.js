@@ -113,18 +113,30 @@ async function scanFetch(path,hash){
 }
 // The main thread shares the same checked snapshot with every search worker.
 // A temporary outage leaves the last usable snapshot and the pinned data intact.
+const finalRegistryHash='3b242996fcbe4e8cfd26e0ba718ae941e21022210acbfac6392219acaac21cee';
+async function completeRegistry(){
+ try{
+  const res=await fetch('frst-registry.json?v=1.8',{credentials:'omit',signal:AbortSignal.timeout?.(9000)});
+  if(res.ok){
+   const bytes=await verifiedBytes(await res.arrayBuffer(),finalRegistryHash);
+   return JSON.parse(new TextDecoder().decode(bytes));
+  }
+ }catch{}
+ return scanFetch('registry.json',finalRegistryHash);
+}
 async function refreshScan(shards){
  if(Date.now()<scanUntil)return scanCurrent;
  if(scanPending)return scanPending;
  scanPending=(async()=>{
   try{
-   const next=scanRegistry(await scanFetch('registry.json'),shards);
+   const next=scanRegistry(await completeRegistry(),shards);
+   scanRequire(next.totals.labels===151190352&&next.totals.signatures===169978537&&next.totals.poly===114654870);
    for(const [name,vol] of scanCurrent.volumes)scanRequire(next.volumes.get(name)?.index===vol.index);
    scanCurrent=next;
    for(const [name,vol] of next.volumes)scanVolumes[name]=vol;
    scanStale=false;
   }catch{scanStale=true}
-  scanUntil=Date.now()+(scanStale?30000:300000);
+  scanUntil=scanStale?Date.now()+30000:Infinity;
   scanPending=null;
   return scanCurrent;
  })();

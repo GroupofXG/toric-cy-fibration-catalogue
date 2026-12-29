@@ -37,7 +37,16 @@ git clone --single-branch --branch main https://github.com/GroupofXG/toric-cy-fi
 
 ## Inspect a single record
 
-Each record presents the projection, evidence, polytope, coexistence and exact signatures on one page. The first original witness batch covers 200,870 projections and 238,868 nonempty exact signatures. Its [indexed files](https://github.com/GroupofXG/toric-cy-fibration-catalogue/tree/57667d8e8ebb6cfac7b83d536516e3af7d6cfe6a) preserve the point order, integer heights and maximal cones. [Release volume 0001](https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/tag/frst-witnesses-v1) adds 403,687 projections. The [live index](https://raw.githubusercontent.com/GroupofXG/toric-cy-fibration-catalogue/data/frst-live-v1/registry.json) lists verified volumes from 0002 onwards. Its counts exclude the 604,557 projections in the initial batch and volume 0001. [Browse all indexed scan witnesses](https://groupofxg.github.io/toric-cy-fibration-catalogue/?cert=scan) or see [how the range reader, relays and local ZIP option work](https://groupofxg.github.io/toric-cy-fibration-catalogue/guide.html#scan-volumes). The [supplementary certificates](https://groupofxg.github.io/toric-cy-fibration-catalogue/?cert=with) cover a separate 17,557 projections. The viewer distinguishes target-set decisions, archived witnesses and fresh browser reconstructions. See the [verification conventions and size limits](https://groupofxg.github.io/toric-cy-fibration-catalogue/guide.html#evidence).
+Each record shows the projection, FRST evidence, polytope, coexistence and exact signatures together. All **151,207,909** realizable projections have archived FRST evidence.
+
+| Archive | Projections | Nonempty signatures |
+| --- | ---: | ---: |
+| [Original scan](https://groupofxg.github.io/toric-cy-fibration-catalogue/?cert=scan) | 151,190,352 | 169,978,537 |
+| [Supplementary certificates](https://groupofxg.github.io/toric-cy-fibration-catalogue/?cert=with) | 17,557 | 69,050 |
+
+A signature can contain several projection labels. Open a projection to inspect its original integer heights and maximal cones, select another decision or download JSON.
+
+The original scan spans 114,654,870 polytopes. The [initial batch](https://github.com/GroupofXG/toric-cy-fibration-catalogue/tree/57667d8e8ebb6cfac7b83d536516e3af7d6cfe6a) covers 200,870 projections. The remaining 150,989,482 are in [210 ZIP volumes](https://github.com/GroupofXG/toric-cy-fibration-catalogue/releases/tag/frst-witnesses-v1) totalling 78,687,344,567 bytes. The [volume 0001 index](docs/frst-vol-0001.zip.json) accounts for 403,687 projections. The [registry](docs/frst-registry.json) covers volumes 0002–0210, with [individual indexes](https://github.com/GroupofXG/toric-cy-fibration-catalogue/tree/data/frst-live-v1) for range requests. See the [field guide](https://groupofxg.github.io/toric-cy-fibration-catalogue/guide.html#scan-volumes) for the array layout, SHA-256 checks, relays and local ZIP reader.
 
 - [P6_K3842_q0](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P6_K3842_q0#certificate) opens the stored heights and 25 maximal cones for decision 1.
 - [P7_K5_q1](https://groupofxg.github.io/toric-cy-fibration-catalogue/?id=P7_K5_q1#certificate) shows the forced edge segment that obstructs the projection.
