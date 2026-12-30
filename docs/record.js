@@ -7,10 +7,10 @@ const examplesFor={
 };
 function closeRecord(){
  detailState?.witness?.terminate();clearTimeout(detailState?.timer);
- detailState?.stopJump?.();detailState=null;ksTicket++;closeProof();document.title=siteTitle;
+ detailState?.stopJump?.();detailState?.untrack?.();detailState=null;ksTicket++;closeProof();document.title=siteTitle;
  document.body.classList.remove('one-record');delete document.body.dataset.section;
 }
-const sectionNames={projection:'Projection',frst:'FRST evidence',polytope:'Polytope & candidates',compare:'Coexistence',exact:'Exact signatures'};
+const sectionNames={overview:'Summary',frst:'FRST evidence',projection:'Geometry & K3',exact:'Exact signatures',compare:'Coexistence',candidates:'Candidates',polytope:'KS polytope'};
 function sectionLink(k,title){
  return '<a href="#'+(k==='frst'?'certificate':k)+'" data-section="'+k+'">'+(title||sectionNames[k])+'</a>';
 }
@@ -19,12 +19,16 @@ function useSection(s,key,write=true){
  if(!s||s!==detailState||!s.panels.includes(key))return;
  s.stopJump?.();
  const el=document.querySelector('[data-panel="'+key+'"]');
- if(!el)return;
+ if(!el||el.hidden)return;
  if(write){
   const u=new URL(location.href);u.hash=key==='frst'?'certificate':key;
   history.replaceState(null,'',u);
  }
- const align=()=>{if(detailState===s)el.scrollIntoView({block:'start',behavior:'instant'})};
+ const align=()=>{
+  if(detailState!==s)return;
+  const target=!write&&['#proof-body','#find-proof'].includes(location.hash)&&$(location.hash.slice(1));
+  (target||el).scrollIntoView({block:'start',behavior:'instant'});
+ };
  const events=['wheel','touchstart','pointerdown','keydown'];
  const watch=new ResizeObserver(align);
  const stop=()=>{
@@ -37,6 +41,7 @@ function useSection(s,key,write=true){
 }
 function requestedPanel(s){
  const p=userParams(),hash=location.hash.slice(1);
+ if(hash==='record')return null;
  if(['certificate','proof-body','find-proof'].includes(hash))return 'frst';
  if(s.panels.includes(hash))return hash;
  if(p.has('proof')||p.has('decision'))return 'frst';
@@ -86,12 +91,15 @@ async function ksStart(s){
    }
   }
   if(s.r){proofSummary(s);revealProof(s)}
+  if(!s.geo)$('candidate-data').textContent='Reading candidate labels…';
   readKS(s);
  }catch(e){
   if(s!==detailState)return;
   $('proof-intro').innerHTML='<p role="alert">'+text(e.message)+' <button class="plain" id="retry-ks">Retry</button></p>';
   $('retry-ks').onclick=()=>ksStart(s);
   $('ks-info').textContent=e.message;
+  $('candidate-data').textContent=e.message;
+  if(!s.r||s.id.q===undefined)$('overview-data').textContent='Summary unavailable.';
  }
 }
 function readKS(s){
@@ -104,7 +112,8 @@ function readKS(s){
   const area=$('ks-info');
   area.innerHTML='<p role="alert">'+text(message)+' <button class="plain">Try again</button></p>';
   area.querySelector('button').onclick=()=>{area.textContent='Loading…';readKS(s)};
-  if(!s.r)$('proof-intro').textContent='Unable to load the candidate record.';
+  $('candidate-data').innerHTML=sectionLink('polytope','Retry loading the candidate record');
+  if(!s.r||s.id.q===undefined)$('overview-data').textContent='Summary unavailable.';
  }
  if(!ksWorker)ksWorker=new Worker('ks-worker.js?v=1.3');
  ksWorker.onerror=()=>{ksWorker.terminate();ksWorker=null;problem('Could not open the geometry reader.')};
@@ -127,44 +136,86 @@ function readKS(s){
  };
  ksWorker.postMessage({ticket,geometry:s.geometry,candidates:s.candidates,slot:s.id.slot});
 }
+function candidatesSummary(s){
+ const z=s.geo;
+ if(!z)return;
+ const links=(k,n)=>sectionLink(k,num(n));
+ const fields=[['Candidates',links('candidates',z.candidate_count)],['Realizable',num(z.realizable_count)],['Excluded',num(z.candidate_count-z.realizable_count)],['Flat',num(z.flat_count)],['Non-flat',num(z.realizable_count-z.flat_count)]];
+ if(s.r)fields.push(['Exact signatures',links('exact',allSets.length)]);
+ return snapshot(fields);
+}
 function renderKS(s){
- const z=s.geo,ref={h:z.h11,slot:z.slot},byLabel=new Map(s.group.map(r=>[r.q,r]));
- const full=byLabel.size>0;
- const labels=z.candidates.map(c=>{
+ const z=s.geo,byLabel=new Map(s.group.map(r=>[r.q,r]));
+ const full=byLabel.size>0,hasObstruction=z.candidates.some(c=>c.realizable&&!c.flat);
+ const rows=z.candidates.map(c=>{
   const t=byLabel.get(c.q);
-  return [ksLink(ref,c.q),F(c.F),c.realizable?'Realizable':'Excluded',
-   !c.realizable?'—':causeNames[['none','dual_edge','singular_base','both'].indexOf(c.obstruction)],
-   ...(full?(t?[baseLabel(t),mw(t),alg(t),num(t.sets.length)]:['—','—','—','—']):[])];
+  const code=['none','dual_edge','singular_base','both'].indexOf(c.obstruction);
+  const mark=c.realizable?cond(t||c):'—';
+  const compact=ksLink({h:z.h11,slot:z.slot},c.q,true);
+  return [compact,F(c.F),c.realizable?'Yes':'No',mark,
+   ...(full?[t?surface(t):'—',t?mw(t):'—',t?alg(t):'—',t?num(t.sets.length):'—']:[]),
+   ...(hasObstruction?[c.realizable&&code>0?causeNames[code]:'—']:[])];
  });
- $('ks-info').innerHTML='<div class="line"><h3>Polytope '+s.key+'</h3><div class="tools"><a href="volumes.html?id='+s.key+'">Source files</a><button class="plain" id="save-ks">KS record ↓</button></div></div>'+
+ const head=['Label','Fiber','FRST','Flatness',...(full?['Base','MW','Nonabelian','Signatures']:[]),...(hasObstruction?['Obstruction']:[])];
+ const current=z.candidates.findIndex(c=>c.q===s.id.q);
+ const active=s.id.q===undefined;
+ const host=$('candidate-data');
+ host.innerHTML=(active?'':'<p class="local-counts"><a href="?id='+s.key+'" data-id="'+s.key+'">'+s.key+'</a> · '+num(z.candidate_count)+(z.candidate_count===1?' candidate':' candidates')+' · '+num(z.realizable_count)+' realizable · '+num(z.flat_count)+' flat</p>')+
+  (rows.length?table(head,rows,current):'<p>No reflexive fiber polygon is recorded for this polytope.</p>');
+ const badge=document.querySelector('.record-links a[data-section="candidates"] small');
+ if(badge)badge.textContent=num(z.candidate_count);
+ if(current>=0){
+  const view=host.querySelector('.scroll'),row=view.querySelector('tr.selected');
+  const top=row.getBoundingClientRect().top-view.getBoundingClientRect().top;
+  if(top+row.offsetHeight>view.clientHeight)view.scrollTop=top-view.clientHeight/2;
+ }
+ $('ks-info').innerHTML='<div class="line"><h3>'+s.key+'</h3><div class="tools"><a href="volumes.html?id='+s.key+'">Source files</a><button class="plain" id="save-ks">KS record ↓</button></div></div>'+
  snapshot([['Source row',num(z.source_row)],['Vertices',z.n_vertices],['Facets',z.n_facets],['Lattice points',z.n_points],['Dual points',z.n_dual_points]])+
- '<h4>Vertex coordinates</h4>'+table(['Vertex','x₁','x₂','x₃','x₄'],z.vertices.map((v,i)=>[i,...v]))+
- '<h4>Candidate projections</h4><p class="hint">'+num(z.candidate_count)+' candidates · '+num(z.realizable_count)+' realizable · '+num(z.flat_count)+' flat</p>'+
- (labels.length?table(['Projection','Fiber','Reduced FRST','Flatness / obstruction',...(full?['Base','MW','Nonabelian','Signatures']:[])],labels,z.candidates.findIndex(c=>c.q===(s.id.q??s.r?.q))):'<p>No reflexive fiber polygon is recorded for this polytope.</p>');
+ '<h4>Vertex coordinates</h4>'+table(['Vertex','x₁','x₂','x₃','x₄'],z.vertices.map((v,i)=>[i,...v]));
  $('save-ks').onclick=()=>saveFile(z.id+'-ks.json',JSON.stringify(z,null,2));
+ if(active){
+  $('overview-data').innerHTML=candidatesSummary(s);
+  if(s.r) $('overview-data').querySelector('a[data-section="exact"]').href='?id='+s.key+'#exact';
+ }
+ if(!s.r&&(!s.cert||(!s.candidate&&s.id.q!==undefined))&&!examplesFor[s.name]){
+  $('frst-block').hidden=true;
+  if(requestedPanel(s)==='frst')useSection(s,'overview',false);
+  document.querySelector('.record-links a[data-section="frst"]').hidden=true;
+  $('jump-section').querySelector('option[value="frst"]').disabled=true;
+ }
+ if(!s.r&&s.id.q!==undefined&&!s.candidate){
+  $('proof-intro').replaceChildren();
+  $('overview-data').innerHTML='<p role="alert">No q'+s.id.q+' on this polytope. Choose a label below.</p>';
+ }
+ if(!s.r&&active&&!s.cert)$('proof-intro').replaceChildren();
+ if(s.r&&!demo)$('json').disabled=false;
+ s.track?.();
 }
 function caption(s){
  const r=s.id.q===undefined?null:s.r,c=s.candidate,j=s.r?.j??s.geo?.h21;
- return [j===undefined?'':'(<i>h</i><sup>1,1</sup>, <i>h</i><sup>2,1</sup>) = ('+s.id.h+', '+j+')',
-  r?'Fiber '+F(r):c?'Fiber '+F(c.F):'',r?(r.smooth?'Smooth base':'Singular base'):c?'Excluded':'',r?r.rays+' base rays':''].filter(Boolean).join(' &nbsp; · &nbsp; ');
+ return [j===undefined?'':'<span>('+hodge+') = ('+(s.id.h??s.r?.h)+', '+j+')</span>',
+  r?'<span>Fiber '+F(r)+'</span>':c?'<span>Fiber '+F(c.F)+'</span>':'',
+  r?'<span>Base '+(derived(r).base_surface?surface(r)+' · ':'')+baseLabel(r).toLowerCase()+' · '+r.rays+' rays</span>':'',
+  s.id.q===undefined?'<span>Whole polytope</span>':''].filter(Boolean).join('');
 }
 function proofSummary(s){
- const r=s.r,z=s.geo;
- let title,sub,note='';
+ const r=s.r,whole=s.id.q===undefined;
+ const badge=$('proof-intro');
  if(r){
-  title='Compatible reduced FRST';
-  sub='q'+r.q+' belongs to '+num(r.sets.length)+' of '+num(allSets.length)+' exact signatures.';
-  note=s.cert?'Supplementary certificate':!s.ready?'Checking the archive…':s.block?'Original scan witnesses':'Checking reconstruction…';
+  if(!$('evidence-status')){
+   badge.innerHTML='<a href="#certificate" data-section="frst" id="evidence-status"></a> <span class="sig-link"></span>';
+  }
+  $('evidence-status').textContent=s.cert?'Supplementary certificate':!s.ready?'Checking FRST archive…':s.block?'Original FRST witnesses':'Checking reconstruction…';
+  badge.querySelector('.sig-link').innerHTML=sectionLink('exact','Signatures for q'+r.q+' ('+num(r.sets.length)+' of '+num(allSets.length)+')');
+  badge.querySelector('.sig-link a').href='?id='+rowID(r)+'#exact';
  }else if(s.candidate){
-  title='No compatible reduced FRST';sub='q'+s.id.q+' is excluded. Flatness is inapplicable.';
-  note=s.cert?'Supplementary certificate':examplesFor[s.name]?'Primitive edge obstruction':'Catalogue decision';
- }else{
-  title=z?.candidate_count?'FRST decisions':'No candidates';
-  sub=z?.candidate_count?'No candidate admits a compatible reduced FRST.':'There is no candidate to test.';
- }
- $('proof-intro').innerHTML='<div><strong>'+title+'</strong><p>'+sub+'</p></div>'+
-  '<a href="#certificate" data-section="frst" id="evidence-status">'+note+'</a>';
+  $('overview-data').innerHTML='<p class="excluded-summary"><strong>Excluded</strong> No compatible reduced FRST for q'+s.id.q+'. Flatness does not apply.</p>';
+  badge.innerHTML=s.cert||examplesFor[s.name]?sectionLink('frst',s.cert?'Supplementary certificate':'Primitive edge obstruction'):'<span>Catalogue decision only. No separate exclusion proof is archived.</span>';
+ }else if(whole&&s.cert)badge.innerHTML=sectionLink('frst','Supplementary certificate');
+ else badge.replaceChildren();
+ if(s.cert)$('title-frst').textContent='Supplementary certificate'+(r&&whole?' · q'+r.q:'');
 }
+
 function revealProof(s){
  if(s!==detailState||!s.ready||(!s.r&&!s.geo)||s.proofShown)return;
  s.proofShown=true;
@@ -182,38 +233,131 @@ function revealProof(s){
   $('frst-contents').innerHTML='<h3>FRST decision</h3><p>'+(s.id.q===undefined?(s.geo.candidate_count?'All candidates are excluded.':'No candidate to test.'):'The candidate table records the exclusion of q'+s.id.q+'. No separate obstruction proof is included in this release.')+'</p>';
  }
 }
+function projectionFacts(r){
+ const d=derived(r);
+ const rank=n=>n==null?'':' <small>rank '+n+'</small>';
+ const cells=rows=>'<dl class="data-list">'+rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
+ const detail=r.flat?'':' <span class="obstruction">'+causeNames[r.reason]+'</span>';
+ return '<div class="facts-pair">'+cells([
+  ['Reduced FRST','<strong class="flat">Realizable</strong>'],
+  ['Flatness',cond(r)+detail],
+  ['Section / index',sectionOf(r)],
+  ['K3 directions',sectionLink('projection',num(r.winds.length))]
+ ])+cells([
+  ['Mordell–Weil',mw(r)+rank(r.rank)],
+  ['Nonabelian algebra',r.algebra===null?'<span class="obstruction">Not tabulated</span>':alg(r)+rank(d.nonabelian_rank)],
+  ...(d.T_standard===null?[]:[['Standard T / V / H',[d.T_standard,d.V_standard,d.H_gravitational].join(' / ')+' <a class="note-link" href="guide.html#physics">Assumptions</a>']])
+ ])+'</div>';
+}
 function recordShell(s){
- const r=s.r;
- const panels=s.panels=r?['projection','frst','polytope',...(s.group.length>1?['compare']:[]),'exact']:['frst','polytope'];
+ const r=s.r,whole=s.id.q===undefined;
+ const pair=s.group.length>1?['compare']:[];
+ s.panels=r?(whole?['overview','candidates','exact',...pair,'projection','frst','polytope']:['overview','frst','projection','exact',...pair,'candidates','polytope']):['overview','frst','candidates','polytope'];
  document.title=s.name+' · CY Fibrations';
  return '<div class="line record-main"><div><h2>'+s.name+'</h2><p id="record-caption">'+caption(s)+'</p></div>'+
-  '<div class="tools" id="label-switch" hidden><label for="record-choice">Label</label><select id="record-choice"></select><button class="outline" id="older-q">Previous</button><button class="outline" id="newer-q">Next</button></div></div>'+
-  '<nav class="record-links" aria-label="Record sections">'+panels.map(k=>sectionLink(k)).join('')+'</nav>'+
-  '<div id="proof-intro" role="status">Checking FRST status…</div>'+
-  '<section data-panel="frst" id="frst-block"><div id="frst-transfer"></div><div id="frst-contents"></div>'+
-  '<div id="build-alternative" hidden><button id="construct">Construct and check FRST</button></div><div id="build-output" aria-live="polite"></div></section>'+
-  '<section data-panel="polytope"><div id="ks-info">Reading vertices and candidate labels…</div></section>';
+  '<div class="tools" id="label-switch" hidden><label for="record-choice">View</label><button title="Previous label" aria-label="Previous label" class="outline" id="older-q">‹</button><select id="record-choice"></select><button title="Next label" aria-label="Next label" class="outline" id="newer-q">›</button></div></div>'+
+  '<section data-panel="overview"><div id="overview-data">'+(r&&!whole?projectionFacts(r):'Reading catalogue…')+'</div>'+
+  '<div id="proof-intro" role="status">'+(r&&!whole?'Checking FRST status…':'')+'</div></section>'+
+  '<section data-panel="frst" id="frst-block"><div id="frst-contents"></div>'+
+  '<div id="build-alternative" hidden><button id="construct">Construct and check FRST</button></div><div id="build-output" aria-live="polite"></div><div id="frst-transfer"></div></section>'+
+  '<section data-panel="candidates"><div id="candidate-data">Reading candidate labels…</div></section>'+
+  '<section data-panel="polytope"><div id="ks-info">Reading vertices…</div></section>';
 }
 function initDetails(s){
  $('construct').onclick=()=>buildWitness(s);
- const top=$('detail'),proof=$('frst-block'),ks=$('ks-info').parentNode;
- if(s.r){
-  const projection=top.querySelector('[data-panel="projection"]');
-  projection.after(proof,ks);
- }
+ const top=$('detail'),proof=$('frst-block'),whole=s.id.q===undefined,r=s.r;
  proof.appendChild($('certificate'));
- for(const panel of top.querySelectorAll('[data-panel]')){
-  panel.hidden=false;
-  const k=panel.dataset.panel;
-  panel.insertAdjacentHTML('beforebegin','<div class="section-label"><span>'+sectionNames[k]+'</span><a href="#record" data-up>Back to top ↑</a></div>');
-  panel.prepend(panel.previousElementSibling);
+ const title=k=>k==='overview'?(whole?'Polytope summary':r?'Projection summary':'Candidate summary'):
+  k==='frst'&&!r?'FRST decision':sectionNames[k];
+ const sub=k=>r&&whole&&['frst','projection'].includes(k)?' · q'+r.q:'';
+ const count=k=>k==='exact'?num(allSets.length):'';
+ const linkTo=k=>sectionLink(k,'<span>'+title(k)+sub(k)+'</span><small>'+count(k)+'</small>');
+ top.insertAdjacentHTML('beforeend','<div class="record-layout"><nav class="record-links" aria-label="On this record">'+
+  '<div class="record-index">'+s.panels.map(linkTo).join('')+'</div>'+
+  '<select id="jump-section" aria-label="Jump to section">'+s.panels.map(k=>'<option value="'+k+'">'+title(k)+sub(k)+'</option>').join('')+'</select>'+
+  '<a href="#record" data-up>Back to top ↑</a></nav><div class="record-sheet"></div></div>');
+ const main=top.querySelector('.record-sheet'),nav=top.querySelector('.record-links'),jump=$('jump-section');
+ const tabs=[...nav.querySelectorAll('a[data-section]')];
+ const sections=s.panels.map(k=>{
+  const el=top.querySelector('[data-panel="'+k+'"]');
+  const actions=k==='overview'&&r?'<button class="plain" id="json" '+(demo?'':'disabled')+'>Record JSON ↓</button>':
+   k==='projection'?'<button class="plain" id="geojson">Copy geometry</button>':'';
+  el.insertAdjacentHTML('afterbegin','<div class="panel-title"><h2 id="title-'+k+'">'+title(k)+sub(k)+'</h2>'+actions+'</div>');
+  el.setAttribute('aria-labelledby','title-'+k);
+  main.appendChild(el);
+  return el;
+ });
+ if(whole&&r)proof.querySelector('.panel-title').after($('proof-intro'));
+ jump.onchange=()=>useSection(s,jump.value);
+ let frame=0,active=-1;
+ function update(){
+  frame=0;
+  if(s!==detailState)return;
+  let i=0;
+  const end=scrollY>0&&scrollY+innerHeight>=document.documentElement.scrollHeight-3;
+  sections.forEach((el,j)=>{if(!el.hidden&&(end||el.getBoundingClientRect().top<115))i=j});
+  if(active===i)return;
+  active=i;
+  tabs.forEach((a,j)=>{if(i===j)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')});
+  jump.value=s.panels[i];
  }
+ s.track=()=>{if(!frame)frame=requestAnimationFrame(update)};
+ function overflowNotes(){
+  for(const box of main.querySelectorAll('#candidate-data .scroll,.matrix .scroll,.witness-scroll,.companions .scroll,#comparison .scroll')){
+   const wide=box.scrollWidth>box.clientWidth+1;
+   let note=box.previousElementSibling;
+   if(!note?.classList.contains('scroll-note')){
+    if(!wide)continue;
+    note=document.createElement('div');
+    note.className='scroll-note';
+    note.textContent='Scroll horizontally for more columns ↔';
+    box.before(note);
+   }
+   note.hidden=!wide;
+  }
+ }
+ const watcher=new ResizeObserver(()=>{s.track();overflowNotes()});
+ const changes=new MutationObserver(()=>{overflowNotes();s.track()});
+ changes.observe(main,{childList:true,subtree:true});
+ watcher.observe(main);
+ window.addEventListener('scroll',s.track,{passive:true});
+ s.untrack=()=>{watcher.disconnect();changes.disconnect();window.removeEventListener('scroll',s.track);cancelAnimationFrame(frame)};
  chooser(s);
- if(s.r)proofSummary(s);
+ if(demo){
+  for(const k of ['frst','polytope','candidates']){
+   const j=s.panels.indexOf(k);
+   if(j<0)continue;
+   tabs[j].hidden=sections[j].hidden=true;jump.options[j].disabled=true;
+  }
+  if(r&&whole)$('overview-data').innerHTML=snapshot([['Projections',s.group.length],['Exact signatures',allSets.length]]);
+  $('proof-intro').replaceChildren();
+ }else if(r)proofSummary(s);
  scrollTo({top:0,behavior:'instant'});
  useSection(s,requestedPanel(s),false);
  ksStart(s);
+ update();
 }
+
+
+// A cone selects its generators within the adjacent table, in archived point order.
+document.addEventListener('click',e=>{
+ const pick=e.target.closest('#record .cone-pick,#record .all-points');
+ if(!pick)return;
+ const grid=pick.closest('.witness-grid'),left=grid.firstElementChild;
+ const old=grid.querySelector('.cone-pick[aria-pressed="true"]');
+ const reset=pick===old||pick.classList.contains('all-points');
+ if(old)old.setAttribute('aria-pressed','false');
+ if(!reset)pick.setAttribute('aria-pressed','true');
+ const indices=reset?null:new Set(pick.dataset.vertices.split(',').map(Number));
+ const view=left.querySelector('.scroll');
+ const rows=view.querySelectorAll('tbody tr');
+ rows.forEach((tr,i)=>{tr.hidden=!!indices&&!indices.has(i)});
+ const all=left.querySelector('.all-points');
+ all.hidden=reset;
+ left.querySelector('.point-title').textContent=reset?'Lattice points and heights':'Cone '+pick.textContent+' · generators';
+ view.scrollTop=0;
+ if(!reset&&matchMedia('(max-width:760px)').matches)left.scrollIntoView({block:'start'});
+});
 function showKS(id){
  const key=polytope(id.h,id.slot),s=detailState={id,key,name:key+(id.q===undefined?'':'_q'+id.q),group:[]};
  $('detail').innerHTML=recordShell(s);
@@ -225,19 +369,15 @@ function renderRecord({group,id,source}){
  const r=selected=group.find(a=>a.q===id.q)||group.find(a=>String(a.q)===(focus||'').split(',')[0])||group[0];
  allSets=signatures(group);
  const key=polyID(r),s=detailState={id,key,name:id.q===undefined?key:rowID(r),r,group};
- const dirs=r.winds,d=derived(r);
+ const dirs=r.winds;
  let out=recordShell(s);
- const standard=d.T_standard===null?'':'<p class="hint">Standard 6D count assuming no additional sectors. <a href="guide.html#physics">Assumptions</a></p>';
- out+='<section data-panel="projection"><div class="line"><h3>Geometry and physical data · q'+r.q+'</h3>'+
- '<div class="tools"><button class="plain" id="json">Projection data ↓</button><button class="plain" id="geojson">Copy geometry</button></div></div>'+
- snapshot([['Flatness',causeNames[r.reason]||cond(r)],['Section / index',sectionOf(r)],['Mordell–Weil',mw(r)],['Nonabelian algebra',alg(r)],['K3 directions',r.winds.length],
- ...(d.T_standard===null?[]:[['T / V / H',[d.T_standard,d.V_standard,d.H_gravitational].join(' / ')]])])+standard+fan(r)+
- '<div class="companions"><h4>K3 directions and companions ('+dirs.length+')</h4>'+
- (dirs.length?table(['Primitive covector','Common CY companions with this direction'],dirs.map(w=>[wind(w),group.filter(b=>b!==r&&pairCode(r,b)<4&&b.winds.some(u=>sigKey(u)===sigKey(w))).map(b=>link(b)).join(' &nbsp; ')||'None'])):'This base has no pair of opposite rays.')+'</div>'+
- '<p class="hint source-line">MW rank '+r.rank+' · Nonabelian rank '+(d.nonabelian_rank??'—')+' &nbsp; '+
- (source?'<a href="'+viewPart(source)+'&amp;column=Projection+ID&amp;find='+polyID(r)+'_q">View source</a> &nbsp; '+partLink(source,'Source TSV ↓'):'')+'</p></section>';
+ out+='<section data-panel="projection">'+(id.q===undefined?'<p class="focus-label">Viewing '+link(r)+' · Fiber '+F(r)+' · '+surface(r)+' · '+r.rays+' base rays</p>'+projectionFacts(r):'')+
+ fan(r)+'<div class="companions"><h4>K3 directions and companions</h4>'+
+ (dirs.length?table(['Primitive covector','Companions on a common CY'],dirs.map(w=>[wind(w),group.filter(b=>b!==r&&pairCode(r,b)<4&&b.winds.some(u=>sigKey(u)===sigKey(w))).map(b=>link(b,undefined,true)).join(' ')||'None'])):'This base has no pair of opposite rays.')+'</div>'+
+ (source?'<p class="hint source-line"><a href="'+viewPart(source)+'&amp;column=Projection+ID&amp;find='+polyID(r)+'_q">View source</a> &nbsp; '+partLink(source,'Source TSV ↓')+'</p>':'')+'</section>';
+
  if(group.length>1)out+='<section data-panel="compare">'+comparisonForm(group,r)+'</section>';
- out+='<section data-panel="exact"><h3 id="exact">Exact signatures · reduced FRST</h3><p class="hint">'+(r.empty?'The empty set occurs.':'Every reduced phase has at least one projection.')+' '+(single(r)?'The singleton {q'+r.q+'} occurs.':'Every reduced phase containing q'+r.q+' also contains a companion.')+' <a href="guide.html#phase">Conventions</a></p>';
+ out+='<section data-panel="exact"><p class="hint" id="exact">Each row gives the full set of projections realized by one reduced FRST. '+(r.empty?'The empty set occurs.':'Every reduced phase has at least one projection.')+' '+(single(r)?'The singleton {q'+r.q+'} occurs.':'Every reduced phase containing q'+r.q+' also contains a companion.')+' <a href="guide.html#phase">Conventions</a></p>';
  if(key==='P13_K24217')out+='<p class="scope-note">For the five labels {q2, q5, q7, q9, q10}, the reduced signature is exact. On the common hypersurface q3 and q4 are forced as well. The corresponding set on X has seven members.</p>';
  out+='<form class="tools" id="q-form"><label for="q-match">Show sets</label><select id="q-match"><option value="contains">Containing</option><option value="exact">Equal to</option></select><input id="q-list" aria-label="Projection labels" placeholder="e.g. q0, q2"><button class="outline">Apply</button><button class="plain" type="button" id="q-reset">Show all</button></form><div id="incidence"></div></section>';
  $('detail').innerHTML=out;
@@ -246,7 +386,7 @@ function renderRecord({group,id,source}){
  $('q-match').value=params.has('members')?'exact':'contains';
  function update(){
   incidence();
-  const url=new URL(location.href);url.searchParams.delete('members');url.searchParams.delete('contains');
+  const url=new URL(location.href);url.hash=document.activeElement?.closest('#compare-form')?'compare':'exact';url.searchParams.delete('members');url.searchParams.delete('contains');
   const q=$('q-list').value.trim().replace(/[qQ]/g,'').split(/[,\s]+/).join(',');
   if(q||$('q-match').value==='exact')url.searchParams.set($('q-match').value==='exact'?'members':'contains',q);
   history.replaceState(null,'',url);
@@ -270,7 +410,13 @@ document.addEventListener('click',e=>{
  }
  const a=e.target.closest('a[data-section]');
  if(!a||!detailState||e.ctrlKey||e.metaKey||e.shiftKey)return;
- e.preventDefault();useSection(detailState,a.dataset.section);
+ e.preventDefault();
+ if(a.dataset.section==='exact'&&a.closest('#proof-intro,#overview-data')){
+  $('q-match').value='contains';
+  $('q-list').value=a.closest('#proof-intro')?'q'+detailState.r.q:'';
+  $('q-form').requestSubmit();
+ }
+ useSection(detailState,a.dataset.section);
 });
 window.addEventListener('hashchange',()=>{if(detailState&&location.hash!=='#record')useSection(detailState,requestedPanel(detailState),false)});
 async function readExample(s,[kind,digest]){

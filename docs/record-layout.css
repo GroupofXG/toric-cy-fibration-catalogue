@@ -1,0 +1,160 @@
+/* Continuous record view. Only the view selector changes the record. */
+.one-record .wrap{max-width:80rem}
+#record{margin-top:1rem}
+#record .record-bar{margin-bottom:.75rem}
+#record #detail:not(:empty){border:0;border-radius:0;border-top:3px solid var(--teal);padding:0}
+#record .record-main{padding:1.05rem 0 1.15rem;border-bottom:1px solid var(--rule);margin:0}
+#record .record-main h2{font-size:clamp(1.65rem,3vw,2.25rem);line-height:1.1;margin:0 0 .3rem}
+#record-caption{display:flex;gap:.2rem 1.1rem;align-items:baseline;flex-wrap:wrap;font-size:.97rem}
+#record-caption span+span{border-left:1px solid var(--rule);padding-left:1rem}
+#record-caption sub,#record-caption sup{line-height:0}
+#record #label-switch{gap:.38rem;flex-wrap:nowrap}
+#record #label-switch label{margin-right:.4rem;color:var(--muted)}
+#record #label-switch button{font:400 1.5rem/1 var(--text);padding:0;width:2.3rem}
+#record-choice{min-width:10.8rem;max-width:100%}
+.record-layout{display:grid;grid-template-columns:12.8rem minmax(0,1fr);align-items:start;gap:clamp(1.35rem,3.2vw,2.8rem);margin-top:1.4rem}
+.record-sheet{min-width:0}
+#record .record-links{display:block;position:sticky;top:1rem;padding:0;margin:0;max-height:calc(100vh - 2rem);overflow:auto}
+#record .record-index{border-left:1px solid var(--rule)}
+#record .record-links a{display:flex;justify-content:space-between;align-items:center;gap:.35rem;text-decoration:none;color:var(--ink);font-size:.95rem;padding:.57rem .75rem;border-left:3px solid transparent}
+#record .record-links a:hover{color:var(--teal);text-decoration:underline}
+#record .record-links a:focus-visible{outline-offset:-3px}
+#record .record-links a[aria-current]{background:var(--wash);border-color:var(--teal);color:var(--teal);font-weight:600}
+#record .record-links small{font-size:.85rem;color:var(--muted)}
+#record .record-links [data-up]{color:var(--muted);font-size:.86rem;margin-top:.75rem}
+#jump-section{display:none}
+#record [data-panel]{padding:1.35rem 0 0;margin:1.9rem 0 0;border-top:1px solid #b4c7cf;scroll-margin-top:0}
+#record [data-panel]:first-of-type{padding:0;margin:0;scroll-margin-top:1.1rem}
+#record [data-panel]:last-of-type{margin-bottom:2.5rem}
+#record .panel-title{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.25rem 1rem;margin-bottom:.7rem}
+#record .panel-title h2{font-size:1.62rem;margin:0}
+#record .panel-title button{font-size:.9rem}
+#record .facts-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1rem,4vw,3rem)}
+#record .data-list{margin:0}
+.data-list div{display:grid;grid-template-columns:minmax(8.7rem,40%) minmax(0,1fr);align-items:baseline;gap:.5rem;border-bottom:1px solid #e2eaef;padding:.36rem 0}
+.data-list dt{color:var(--muted);font-size:.925rem}
+.data-list dd{margin:0;font-size:1rem;font-weight:500;line-height:1.48;overflow-wrap:anywhere}
+.data-list dd small,.data-list .obstruction,.note-link{font-size:.85rem;font-weight:400;margin-inline-start:.35rem}
+.data-list dd small,.data-list .obstruction{color:var(--muted)}
+#record #proof-intro{padding:.7rem 0 0;justify-content:start;gap:.25rem 1.7rem;font-size:.94rem;background:none;border:0}
+#record #proof-intro:empty{display:none}
+#record #evidence-status{font-weight:600;color:var(--teal)}
+#record #frst-block #proof-intro{padding:0;margin-bottom:.7rem}
+#record .excluded-summary strong{color:#91450b;margin-right:.6rem}
+#record .record-facts{border:0;background:var(--pale);margin:.5rem 0 1rem;padding:.75rem 1rem;gap:.6rem clamp(1rem,3vw,2.2rem)}
+#record .record-facts div{min-width:0}
+#record .record-facts dd{margin:.12rem 0 0}
+#record #overview-data .record-facts dd{font-size:1.45rem}
+#record .original-heading{margin:0}
+#record .witness-choice{gap:.45rem .8rem;margin:.7rem 0}
+#record .witness-choice label{color:var(--muted)}
+#record #original-choice{min-width:13rem;padding:.3rem .55rem}
+#record .witness-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem 1.25rem;padding:.55rem .8rem;background:var(--wash);font-size:.92rem;margin:.8rem 0 .1rem}
+#record .witness-line details:not([open]){margin-left:auto}
+#record .witness-line p{margin:.35rem 0 0}
+#record .witness-line summary{color:var(--teal);text-decoration:underline}
+#record .witness-grid{gap:1.45rem;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+#record .witness-grid h4{margin:.75rem 0 .45rem;font-size:.96rem}
+#record .witness-grid td,#record .witness-grid th{padding:.35rem .6rem}
+#record .witness-grid tr:hover td{background:var(--wash)}
+#record #frst-block .witness-scroll{max-height:22rem}
+#record #frst-transfer:not(:empty){margin-top:1rem}
+#record #transfer-note{font-size:.86rem;margin-bottom:0}
+#record #frst-transfer .tools{gap:.45rem 1rem}
+#record #frst-transfer a{overflow-wrap:anywhere}
+#record .companions table,#record #comparison table{white-space:normal}
+#record .companions td:first-child{white-space:nowrap}
+#record .companions td a{display:inline-block;margin-right:.65rem}
+#record .geom{gap:1rem}
+#record .geom h3{font-size:1rem}
+#record .geom td,#record .geom th,#record #candidate-data :is(td,th){padding:.45rem .6rem}
+#record #compare-form,#record #q-form{gap:.45rem .7rem}
+#record #q-form{margin:.8rem 0}
+#record #comparison .record-facts{gap:.7rem 1.45rem}
+#record .matrix td:first-child a{display:inline;line-height:inherit;font-size:inherit;text-decoration:underline}
+#record .matrix tr>:not(:first-child):not(:last-child){min-width:2.6rem;padding-inline:.32rem}
+#record .matrix tr>:first-child{min-width:7rem;max-width:10rem}
+#record .matrix tr>:last-child{white-space:normal}
+#record .matrix th,#record #candidate-data th{font-size:.86rem}
+#record #candidate-data .scroll{max-height:30rem}
+#record #candidate-data th{position:sticky;top:0;z-index:1;background:var(--pale)}
+#record #candidate-data tr>:first-child,#record .matrix tr>:first-child{position:sticky;left:0;background:white;box-shadow:1px 0 var(--rule)}
+#record #candidate-data th:first-child,#record .matrix th:first-child{background:var(--pale);z-index:3}
+#record #candidate-data .selected td:first-child{background:#e3f1ef}
+#record .local-counts,#record .focus-label{font-size:.95rem;color:var(--muted);margin-bottom:.65rem}
+#record .scroll{mask-image:none}
+#record .scroll:focus-visible{outline-offset:-2px}
+#record .scroll th:first-child{z-index:2}
+#record .scroll td:first-child{z-index:0}
+#record :is(#proof-body,#find-proof){scroll-margin-top:1rem}
+@media(max-width:1120px){
+ .record-layout{grid-template-columns:11.65rem minmax(0,1fr)}
+ #record .record-links a{font-size:.9rem;padding-inline:.55rem}
+ #record .witness-grid{gap:1rem}
+ #record .witness-grid td,#record .witness-grid th{padding-inline:.38rem}
+ #record .data-list div{grid-template-columns:minmax(7.4rem,43%) minmax(0,1fr)}
+}
+@media(max-width:955px){
+ .record-layout{display:block;margin:0}
+ #record .record-links{display:flex;top:0;z-index:6;justify-content:space-between;border-bottom:1px solid #c2d1da;background:white;padding:.5rem 0;gap:.5rem;overflow:visible;margin-bottom:1.1rem}
+ #record .record-index{display:none}
+ #record #jump-section{display:block;min-width:0;flex:1;max-width:17rem;color:var(--teal);font-weight:600;font-size:.95rem}
+ #record .record-links [data-up]{margin:0;padding:.3rem .05rem}
+ #record [data-panel],#record [data-panel]:first-of-type,#record :is(#find-proof,#proof-body){scroll-margin-top:4rem}
+}
+@media(max-width:760px){
+ #record .facts-pair,#record .witness-grid{grid-template-columns:1fr;gap:0}
+ #record .data-list div{grid-template-columns:minmax(8rem,44%) minmax(0,1fr);padding:.29rem 0}
+ #record .witness-line details:not([open]){margin-left:0}
+ #record .panel-title h2{font-size:1.4rem}
+ #record #frst-block .witness-scroll{max-height:18rem}
+ #record-caption{gap:.1rem .85rem;font-size:.93rem}
+ #record-caption span+span{border:0;padding:0}
+ #record :is(select,input,button){max-width:100%}
+ #record #q-list{width:100%}
+ #record .tools{gap:.4rem .75rem}
+ #record #comparison tr>:first-child{max-width:7rem}
+ #record .scroll td,#record .scroll th{padding:.4rem .5rem;font-size:.87rem}
+}
+@media(max-width:620px){
+ #record .record-main{padding:.65rem 0 .85rem;margin-top:0}
+ #record .record-bar .tools{gap:.3rem .85rem}
+ #record .record-bar :is(.plain,a){font-size:.86rem}
+ #record #label-switch select{flex:1;min-width:0}
+ #record #label-switch label{margin-right:0}
+ #record .record-links{margin-bottom:.85rem}
+ #record [data-panel]{margin-top:1.25rem;padding-top:1rem}
+ #record .panel-title{margin-bottom:.4rem}
+ #record .panel-title button{font-size:.85rem}
+ #record .data-list dt{font-size:.86rem}
+ #record .data-list dd{font-size:.94rem}
+ #record #proof-intro{gap:.25rem 1rem}
+ #record .witness-line{gap:.25rem 1rem;padding:.6rem}
+ #record .witness-choice label{width:100%}
+ #record .witness-grid td,#record .witness-grid th{padding:.4rem .35rem}
+ #record #original-choice{min-width:0;flex:1}
+ #record .witness-grid :is(td,th):nth-child(2){white-space:normal;min-width:6rem}
+ #record .record-facts{gap:.6rem 1.25rem;padding:.6rem .8rem}
+ #record :is(.record-facts dt,.note-link){font-size:.82rem}
+ #record #candidate-data .scroll{max-height:23rem}
+ #record #compare-form{gap:.35rem}
+ #record #compare-form :is(select,button){padding-inline:.45rem}
+}
+
+
+#record .data-list dt{font-family:var(--sans)}
+#record .scroll-note{font-size:.82rem;color:var(--muted);text-align:right;margin:0 0 .3rem}
+#record .witness-grid h4{display:flex;justify-content:space-between;align-items:baseline;gap:.28rem .9rem;flex-wrap:wrap}
+#record .witness-grid h4 small{font-weight:400;font-size:.82rem;color:var(--muted)}
+#record .witness-grid .all-points{min-height:0;font-size:.86rem}
+#record .witness-grid .cone-pick{font-size:.9rem;min-width:2rem;min-height:1.3rem;text-align:left}
+#record .witness-grid tr:has(.cone-pick[aria-pressed=true]) td{background:#d4eeea}
+#record .witness-grid .cone-pick[aria-pressed=true]{font-weight:700}
+#record .witness-grid>div{scroll-margin-top:4.6rem}
+#record .matrix th:first-child{white-space:normal}
+#record .witness-grid tr:has(.cone-pick) td{height:2.2rem}
+#record .data-list .obstruction:first-child{margin:0}
+@media(max-width:620px){
+ #record .matrix tr>:first-child{min-width:6.5rem;max-width:7.5rem}
+ #record .record-facts div{flex-basis:43%}
+}

@@ -298,11 +298,11 @@ function proofLink(z,q){
  const selected=p.has('method'),n=selected?z.proof.count:z.proof.decisions;
  return '<a href="?'+text(p)+'#certificate" title="'+(selected?text(z.proof.method):'Decisions for this polytope')+'">'+num(n)+(selected?' of '+num(z.proof.decisions):' decisions')+' ↗</a>';
 }
-function ksLink(z,q){
+function ksLink(z,q,short=false){
  const id=polyID(z)+(q===undefined?'':'_q'+q);
  const p=userParams();p.set('id',id);
  for(const k of ['decision','proof','members','contains'])p.delete(k);
- return '<a data-id="'+id+'" href="?'+text(p)+'">'+id+'</a>';
+ return '<a data-id="'+id+'" href="?'+text(p)+'"'+(short?' title="'+id+'"':'')+'>'+(short?'q'+q:id)+'</a>';
 }
 const verdict=code=>code===undefined?'—':code<16?'<span class="excluded">Excluded</span>':
  code<32?'<span class="flat">Flat</span>':'<span class="nonflat">'+causeNames[(code>>4)-1]+'</span>';
@@ -415,6 +415,38 @@ function fan(r){
  const svg='<svg role="img" viewBox="0 0 300 300" aria-label="Base fan in integral lattice coordinates">'+cones+axes+arrows+heads+labels+'<circle cx="150" cy="150" r="3" fill="#172f47"/></svg>';
  return '<div class="geom"><div><h3>Projection matrix</h3><div class="formula">'+matrix(r)+'</div><div class="tools"><button class="plain" id="copyM">Copy matrix</button><button class="plain" id="tex">Copy LaTeX</button></div><p class="hint">The fiber plane is the kernel of this matrix.</p></div><div><h3>Base fan · '+surface(r)+'</h3>'+svg+'<div class="hint" id="rayinfo">Grid spacing '+step+(r.smooth?'':' · Shading marks a singular cone')+'</div></div><div><h3>Primitive rays</h3>'+table(['Ray','Coordinates','det with next'],rows)+'<button class="plain" id="copyR">Copy rays</button>'+(r.smooth?'<p class="hint">Cyclic self-intersections<br>'+text(derived(r).self_intersections.join(', '))+'</p>':'')+'</div></div>';
 }
+function linkSignatures(s){
+ if(!s?.original)return;
+ const bySet=s.decisionBySet??=new Map(s.original.witnesses.map(t=>[sigKey(t[1]),t[0]]));
+ const cells=$('incidence').querySelectorAll('[data-signature]');
+ if(!cells.length)return;
+ for(const cell of cells){
+  const key=cell.dataset.signature,tag=cell.querySelector('a');
+  if(!key||tag)continue;
+  const qs=key.split(',').map(Number),id=bySet.get(sigKey(qs));
+  if(id===undefined)continue;
+  const here=qs.includes(s.r.q),q=here?s.r.q:qs[0];
+  const a=document.createElement('a');
+  a.href='?id='+s.key+'_q'+q+'&decision='+id+'#certificate';
+  a.textContent=cell.textContent;
+  a.title='Original FRST · Decision '+id;
+  a.setAttribute('aria-label','View original FRST for '+a.textContent);
+  a.onclick=e=>{
+   const sel=$('original-choice');
+   if(!here||e.metaKey||e.ctrlKey||e.shiftKey||!sel||![...sel.options].some(v=>+v.value===id))return;
+   e.preventDefault();
+   sel.value=id;
+   sel.dispatchEvent(new Event('change'));
+   useSection(s,'frst');
+  };
+  cell.replaceChildren(a);
+ }
+ const heading=$('incidence').querySelector('th');
+ if(heading&&$('incidence').querySelector('[data-signature] a')){
+  heading.textContent='Signature / FRST';
+  heading.title='Select a signature to see its original FRST';
+ }
+}
 function incidence(){
  const input=$('q-list'),raw=input.value.trim();
  if(raw&&!/^[qQ]?\d+(?:[,\s]+[qQ]?\d+)*$/.test(raw)){$('incidence').textContent='Enter labels such as q0, q2.';return}
@@ -423,7 +455,7 @@ function incidence(){
  const exact=$('q-match').value==='exact';
  const chosen=allSets.filter(qs=>(!exact||want.length===qs.length)&&want.every(q=>qs.includes(q)));
  const n=chosen.length;
- const header=['Reduced signature',...record.map(x=>link(x,undefined,true)+'<br>'+F(x)),'Shared K3 directions'];
+ const header=['Signature',...record.map(x=>link(x,undefined,true)+'<br>'+F(x)),'Shared K3'];
   const two=want.length===2?want.map(q=>record.find(r=>r.q===q)):null;
   if(two)compare(...two);
   if(!n){
@@ -435,9 +467,10 @@ function incidence(){
   const body=chosen.slice(at,at+60).map(qs=>{
    const members=record.filter(x=>qs.includes(x.q));
    const marks=record.map(x=>qs.includes(x.q)?'<a href="?id='+rowID(x)+'" data-id="'+rowID(x)+'" title="'+rowID(x)+'" class="'+(x.flat?'flat':'nonflat')+'">'+(x.flat?'●':'◆')+'</a>':'<span aria-label="Absent">–</span>');
-   return [showQ(qs),...marks,qs.length<2?'—':shared(members).map(wind).join(' · ')||'None'];
+   return ['<span data-signature="'+qs.join(',')+'">'+showQ(qs)+'</span>',...marks,qs.length<2?'—':shared(members).map(wind).join(' · ')||'None'];
   });
   $('incidence').innerHTML='<div class="line"><span class="hint">'+num(n)+' of '+num(allSets.length)+' signatures · <span class="flat">● Flat</span> &nbsp; <span class="nonflat">◆ Non-flat</span> &nbsp; – Absent</span>'+(n>60?'<div class="tools"><button id="s-prev" class="plain">Previous</button>'+num(at+1)+'–'+num(Math.min(n,at+60))+'<button id="s-next" class="plain">Next</button></div>':'')+'</div><div class="matrix">'+table(header,body)+'</div>';
+  linkSignatures(detailState);
   if(n>60){
    $('s-prev').disabled=at===0;$('s-next').disabled=at+60>=n;
    $('s-prev').onclick=()=>{at-=60;draw()};$('s-next').onclick=()=>{at+=60;draw()};
@@ -520,7 +553,7 @@ function comparisonText(r,b){
 function comparisonForm(group,r){
  if(group.length<2)return '';
  const options=group.map(t=>'<option value="'+t.q+'">q'+t.q+' · F'+t.f+'</option>').join('');
- return '<div class="line sel" id="compare"><h3>Compare projections</h3><form class="tools" id="compare-form"><select aria-label="First projection" id="qi">'+options+'</select><span>and</span><select aria-label="Second projection" id="qj">'+options+'</select><button class="outline">Compare</button></form></div><div id="comparison" aria-live="polite"></div>';
+ return '<div class="line sel" id="compare"><form class="tools" id="compare-form"><select aria-label="First projection" id="qi">'+options+'</select><span>and</span><select aria-label="Second projection" id="qj">'+options+'</select><button class="outline">Compare</button></form></div><div id="comparison" aria-live="polite"></div>';
 }
 function compare(r,b){
  if(!$('comparison'))return;
@@ -528,14 +561,13 @@ function compare(r,b){
  $('qi').value=r.q;$('qj').value=b.q;
  const a=pairData(r,b),cross=a.K3_intersection;
  let html='<p class="scope-note"><strong>q'+r.q+' and q'+b.q+'.</strong> '+comparisonText(r,b)+'</p>';
- html+=table(['Common CY','Full FRST','Reduced FRST','dim (Lᵢ ∩ Lⱼ)','hᵢⱼ','Shared K3 direction','(Cᵢ · Cⱼ) on S'],
- [[yes(a.common_CY),yes(a.full_FRST),yes(a.reduced_FRST),a.kernel_intersection_dimension,a.h_ij??'—',a.shared_K3.map(wind).join(' · ')||'None',cross??'—']]);
+ html+=snapshot([['Common CY',yes(a.common_CY)],['Full FRST',yes(a.full_FRST)],['Reduced FRST',yes(a.reduced_FRST)],['dim (Lᵢ ∩ Lⱼ)',a.kernel_intersection_dimension],['hᵢⱼ',a.h_ij??'—'],['Shared K3 direction',a.shared_K3.map(wind).join(' · ')||'None'],['(Cᵢ · Cⱼ) on S',cross??'—']]);
  if(cross)html+='<p class="hint">K3 intersection = '+a.h_ij+' × '+a.polar_width+' = '+cross+(a.full_FRST?' = ':' &gt; ')+2*a.h_ij+' = 2hᵢⱼ. <a href="guide.html#intersection">Intersection criterion</a></p>';
  if(a.ruling_divisors.length){
   html+='<p class="hint">Ruling fibers in base ray order · '+a.ruling_divisors.map(t=>'Q<sub>'+r.q+'</sub> = '+wind(t.Q_i)+', Q<sub>'+b.q+'</sub> = '+wind(t.Q_j)).join(' · ')+' <a href="guide.html#intersection">Basis</a></p>';
  }
- html+=table(['Projection',link(r),link(b)],[
-  ['Fiber',F(r),F(b)],['Base',surface(r),surface(b)],['Flatness',causeNames[r.reason]||cond(r),causeNames[b.reason]||cond(b)],
+ html+=table(['Projection',link(r,undefined,true),link(b,undefined,true)],[
+  ['Fiber',F(r),F(b)],['Base',surface(r),surface(b)],['Flatness',cond(r),cond(b)],...(!r.flat||!b.flat?[['Obstruction',...[r,b].map(v=>v.flat?'—':causeNames[v.reason])]]:[]),
   ['Section / index',sectionOf(r),sectionOf(b)],['Mordell–Weil',mw(r),mw(b)],['Nonabelian algebra',alg(r),alg(b)],
   ['Standard T / V / H',...[r,b].map(v=>{const d=derived(v);return d.T_standard===null?'—':[d.T_standard,d.V_standard,d.H_gravitational].join(' / ')})]]);
  if(a.paper_lifts)html+='<p class="scope-note">The four simple factors have level one on the shared string, and the abelian level is 3/2. The difference b<sub>B₃</sub> − b<sub>D₄</sub> is 2Q₃ for q3 and zero for q5. <a href="paper.html#lifts">Compare the divisor classes →</a></p>';

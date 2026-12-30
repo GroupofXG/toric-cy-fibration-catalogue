@@ -50,15 +50,18 @@ function witnessTables({points,order,heights,cones,matrix,fan,label,verified}){
  const good=sectors?.filter(i=>i!==-1).length;
  const intro=checked?.complete?'All nonzero points occur. Every simplex has strict lower support, its outer face lies on the boundary and every wall through the origin is paired.':
  'The stored arrays are shown below. The browser did not certify all lower-face and coverage checks.';
- return '<p class="witness-line"><strong>'+order.length+' nonzero points</strong> · <strong>'+cones.length+' maximal cones</strong>'+
-  (checked?' · normalized volume '+html(checked.volume):'')+'</p>'+
-  '<p class="hint">'+intro+(sectors?' For '+html(label)+', '+good+' of '+cones.length+' cones map into individual base cones.':'')+
-  ' <a href="guide.html#evidence">Checks and conventions</a></p>'+
-  '<div class="witness-grid"><div><h4>Lattice points and heights</h4>'+
+ const interactive=typeof document!=='undefined'&&document.body?.classList.contains('one-record');
+ const valid=checked?.complete&&(!sectors||good===cones.length);
+ return '<div class="witness-line">'+(valid?'<strong class="flat">Verified</strong>':'<strong>Check incomplete</strong>')+
+  '<span>'+order.length+' nonzero points</span><span>'+cones.length+' maximal cones</span>'+
+  (checked?'<span>Volume '+html(checked.volume)+' (normalized)</span>':'')+
+  '<details><summary>Checks</summary><p class="hint">'+intro+(sectors?' For '+html(label)+', '+good+' of '+cones.length+' cones map into individual base cones.':'')+
+  ' <a href="guide.html#evidence">Conventions</a></p></details></div>'+
+  '<div class="witness-grid"><div><h4><span class="point-title" aria-live="polite">Lattice points and heights</span>'+(interactive?' <button class="plain all-points" hidden>All points</button>':'')+'</h4>'+
   renderTable(['Index','Point','Height',...(matrix?['Image']:[])],points.map((p,i)=>[i,vec(p),html(heightMap.get(i)??'0'),...(matrix?[vec(projected[i])]:[])]),'witness-scroll')+
-  '</div><div><h4>Maximal cones</h4>'+renderTable(['Cone','Point indices',...(matrix?['Base rays']:[])],cones.map((c,i)=>{
+  '</div><div><h4>Maximal cones'+(interactive?' <small>Select a cone to see its points</small>':'')+'</h4>'+renderTable(['Cone','Point indices',...(matrix?['Base rays']:[])],cones.map((c,i)=>{
    const j=sectors?.[i];
-   return [i,vec(c),...(matrix?[j<0?'No common cone':'v'+(j+1)+', v'+((j+1)%fan.length+1)]:[])];
+   return [interactive?'<button class="plain cone-pick" aria-pressed="false" aria-label="Generators of cone '+i+'" data-vertices="'+html(c.join(','))+'">'+i+'</button>':i,vec(c),...(matrix?[j<0?'No common cone':'v'+(j+1)+', v'+((j+1)%fan.length+1)]:[])];
   }),'witness-scroll')+'</div></div>'+
   '<p class="hint">Each quadruple lists four generators. Adjoin the origin at height 0 to obtain the star simplex.'+
   (matrix?' The base rays for '+html(label)+' are numbered from v1 in cyclic order.':'')+'</p>'+

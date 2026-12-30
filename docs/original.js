@@ -261,7 +261,7 @@ async function showOriginal(s){
  const volume=s.block[2],source=$('frst-source')?.value,local=$('local-scan')?.files?.[0];
  if(source==='local'&&!local){
   status.textContent='Original witness · local ZIP';
-  box.innerHTML='<p>Choose '+volume+' above to display the original heights and cones.</p>';return;
+  box.innerHTML='<p>Choose '+volume+' below to display the original heights and cones.</p>';return;
  }
  box.innerHTML='<p role="status">Loading original heights and cones for q'+r.q+'…</p>';
  try{
@@ -284,13 +284,12 @@ async function showOriginal(s){
   const first=prefer||focus||matches[0];
   const list=prefer&&!matches.includes(prefer)?[prefer,...matches]:matches;
   status.textContent=num(matches.length)+' original '+(matches.length===1?'witness':'witnesses')+' for q'+r.q;
-  const label=item=>'Decision '+item[0]+' · {'+showQ(item[1])+'}';
-  box.innerHTML='<div class="line"><h3>Original reduced FRST · q'+r.q+'</h3>'+
+  const label=item=>'{'+showQ(item[1])+'} · Decision '+item[0];
+  box.innerHTML='<div class="line original-heading"><strong>Original reduced FRST · q'+r.q+'</strong>'+
    '<div class="tools"><button class="plain" id="witness-download">Witness JSON ↓</button>'+
    '<button class="plain" id="witness-bundle">All '+num(matches.length)+' for q'+r.q+' ↓</button></div></div>'+
    (specified&&!prefer?'<p class="scope-note">This batch has no nonempty witness for decision '+text(param)+'. Showing a witness for q'+r.q+'.</p>':'')+
-   '<p class="hint">The scan stored a representative triangulation for each exact signature. A single triangulation can realize several projections.</p>'+
-   '<div class="tools witness-choice"><label for="original-choice">Exact signature</label><select id="original-choice">'+
+   '<div class="tools witness-choice"><label for="original-choice">Witness for</label><select id="original-choice">'+
    list.map(t=>'<option value="'+t[0]+'">'+label(t)+'</option>').join('')+'</select><a id="original-link">Link to witness</a></div>'+
    '<div id="original-proof" aria-live="polite"></div>';
   const sel=$('original-choice'),panel=$('original-proof'),order=points.slice(1).map((_,i)=>i+1);
@@ -319,6 +318,8 @@ async function showOriginal(s){
   }
   sel.onchange=()=>draw(list.find(t=>t[0]===+sel.value),true);
   draw(first,false);
+  // Existing rows and later filter results share the same witness links.
+  linkSignatures(s);
  }catch(e){
   if(detailState!==s||turn!==s.transferTurn)return;
   status.textContent='Original witness unavailable';
